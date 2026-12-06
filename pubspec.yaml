@@ -41,7 +41,8 @@ dependencies:
   path_provider: ^2.1.5
   path: ^1.9.1
 
-  # Audio recording, playback & Bangla TTS
+  # Audio recording, playback, STT & Bangla TTS
+  speech_to_text: ^7.0.0
   record: ^7.2.0
   just_audio: ^0.10.5
   flutter_tts: ^4.2.2

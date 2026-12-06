@@ -214,6 +214,16 @@ class AlarmService {
     );
   }
 
+  /// Returns the reminder ID if the app was cold-launched by tapping or
+  /// triggering a DakGhori alarm notification, or `null` otherwise.
+  Future<int?> getLaunchReminderId() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) {
+      return null;
+    }
+    return int.tryParse(details.notificationResponse?.payload ?? '');
+  }
+
   /// Cancels any pending or active notification for the reminder with [id].
   Future<void> cancelReminder(int id) async {
     await _plugin.cancel(id: id);

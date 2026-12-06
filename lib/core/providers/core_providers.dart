@@ -4,6 +4,7 @@ import '../database/app_database.dart';
 import '../database/reminders_dao.dart';
 import '../services/alarm_service.dart';
 import '../services/audio_service.dart';
+import '../services/stt_service.dart';
 
 /// Provides the singleton local Drift [AppDatabase] and closes it on dispose.
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -32,4 +33,15 @@ final audioServiceProvider = Provider<AudioService>((ref) {
 final alarmServiceProvider = Provider<AlarmService>((ref) {
   final dao = ref.watch(remindersDaoProvider);
   return AlarmService(remindersDao: dao);
+});
+
+/// Provides [SttService] for offline-first `bn_BD` voice recognition with
+/// mic-contention-safe voice-clip capture.
+final sttServiceProvider = Provider<SttService>((ref) {
+  final audio = ref.watch(audioServiceProvider);
+  final service = SttService(audioService: audio);
+  ref.onDispose(() {
+    service.dispose();
+  });
+  return service;
 });
