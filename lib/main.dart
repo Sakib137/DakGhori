@@ -14,6 +14,7 @@ import 'features/reminders/providers/reminders_providers.dart';
 import 'features/reminders/screens/alarm_ring_screen.dart';
 import 'features/reminders/screens/home_screen.dart';
 import 'features/settings/providers/settings_provider.dart';
+import 'features/splash/splash_screen.dart';
 import 'features/widget_launch/widget_sync_service.dart';
 
 void main() {
@@ -22,10 +23,17 @@ void main() {
 }
 
 class DakGhoriApp extends ConsumerStatefulWidget {
-  const DakGhoriApp({super.key, this.initializeAlarmsOnStart = true});
+  const DakGhoriApp({
+    super.key,
+    this.initializeAlarmsOnStart = true,
+    this.showSplash = true,
+  });
 
   /// Allows widget tests to skip platform plugin initialization cleanly.
   final bool initializeAlarmsOnStart;
+
+  /// Controls whether the animated brand splash screen shows on cold start.
+  final bool showSplash;
 
   @override
   ConsumerState<DakGhoriApp> createState() => _DakGhoriAppState();
@@ -33,10 +41,12 @@ class DakGhoriApp extends ConsumerStatefulWidget {
 
 class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
   StreamSubscription<Uri?>? _widgetClickSub;
+  late bool _showingSplash;
 
   @override
   void initState() {
     super.initState();
+    _showingSplash = widget.showSplash;
     if (widget.initializeAlarmsOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_bootstrapServices());
@@ -50,6 +60,11 @@ class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
     super.dispose();
   }
 
+  void _finishSplash() {
+    if (!_showingSplash || !mounted) return;
+    setState(() => _showingSplash = false);
+  }
+
   Future<void> _bootstrapServices() async {
     await _bootstrapAlarms();
     await _bootstrapHomeWidget();
@@ -60,10 +75,16 @@ class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
     await alarmService.initialize(
       onNotificationResponse: _handleNotificationResponse,
     );
+
+    // Request Android 13+ runtime notification permission so scheduled alarms
+    // are never silently suppressed by the OS.
+    await alarmService.requestNotificationPermission();
+
     await alarmService.rescheduleAllPending();
 
     final launchReminderId = await alarmService.getLaunchReminderId();
     if (launchReminderId != null) {
+      _finishSplash();
       await _openAlarmRingForId(launchReminderId);
     }
   }
@@ -75,11 +96,14 @@ class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
 
       final initialUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
       if (WidgetSyncService.isVoiceCaptureUri(initialUri) && mounted) {
+        // Bypass splash immediately when launched from the 1-tap mic widget.
+        _finishSplash();
         ref.read(widgetVoiceLaunchCounterProvider.notifier).state++;
       }
 
       _widgetClickSub = HomeWidget.widgetClicked.listen((uri) {
         if (WidgetSyncService.isVoiceCaptureUri(uri) && mounted) {
+          _finishSplash();
           ref.read(widgetVoiceLaunchCounterProvider.notifier).state++;
         }
       });
@@ -113,6 +137,7 @@ class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
       return;
     }
 
+    _finishSplash();
     await _openAlarmRingForId(id);
   }
 
@@ -144,7 +169,17 @@ class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: settings.themeMode,
-      home: const HomeScreen(),
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 420),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        child: _showingSplash
+            ? SplashScreen(
+                key: const ValueKey('dakghori_splash'),
+                onFinished: _finishSplash,
+              )
+            : const HomeScreen(key: ValueKey('dakghori_home')),
+      ),
     );
   }
 }

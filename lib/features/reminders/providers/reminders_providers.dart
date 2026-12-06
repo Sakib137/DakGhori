@@ -103,6 +103,10 @@ class ReminderActions {
     );
 
     final saved = (await dao.getReminderById(id))!;
+    // Ensure Android 13+ notification permission is requested before scheduling.
+    if (!await alarmService.areNotificationsEnabled()) {
+      await alarmService.requestNotificationPermission();
+    }
     await alarmService.scheduleReminder(saved);
     await widgetSyncService.syncNextReminder(dao, now: nowProvider());
     return saved;

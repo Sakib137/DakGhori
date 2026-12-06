@@ -488,4 +488,64 @@ void main() {
       expect(r2.category, ReminderCategory.general);
     });
   });
+
+  group('Real-world Google bn_BD STT transcripts', () {
+    test('42. parses spoken hour + minute without colon ("৫টা ৩০ মিনিটে", "সকাল ৮টা ১৫")', () {
+      final r1 = parser
+          .parse('৫টা ৩০ মিনিটে বাবাকে ফোন দিবো', now: fixedNow)
+          .single;
+      expect(r1.scheduledAt, DateTime(2026, 6, 14, 17, 30));
+      expect(r1.title, 'বাবাকে ফোন দিবো');
+      expect(r1.category, ReminderCategory.calls);
+
+      final r2 = parser
+          .parse('সকাল ৮টা ১৫ মিনিটে গ্যাস বিল দিতে হবে', now: fixedNow)
+          .single;
+      expect(r2.scheduledAt, DateTime(2026, 6, 15, 8, 15));
+      expect(r2.title, 'গ্যাস বিল দিতে হবে');
+      expect(r2.category, ReminderCategory.bills);
+    });
+
+    test('43. parses colloquial Bangla hours ("দুটোয়", "তিনটে"), dot time, and Bangla AM/PM', () {
+      final r1 = parser.parse('দুটোয় লাঞ্চ করবো', now: fixedNow).single;
+      expect(r1.scheduledAt, DateTime(2026, 6, 14, 14, 0));
+      expect(r1.title, 'লাঞ্চ করবো');
+
+      final r2 = parser.parse('৫.৩০ পিএম ডাক্তার দেখাবো', now: fixedNow).single;
+      expect(r2.scheduledAt, DateTime(2026, 6, 14, 17, 30));
+      expect(r2.title, 'ডাক্তার দেখাবো');
+      expect(r2.category, ReminderCategory.medicine);
+    });
+
+    test('44. strips conversational Bangla & English reminder boilerplate cleanly', () {
+      final r1 = parser
+          .parse('আমাকে ৫ মিনিট পর মনে করিয়ে দিও চা বানাতে হবে', now: fixedNow)
+          .single;
+      expect(r1.scheduledAt, DateTime(2026, 6, 14, 9, 5));
+      expect(r1.title, 'চা বানাতে হবে');
+
+      final r2 = parser
+          .parse('remind me after 10 minutes to call baba', now: fixedNow)
+          .single;
+      expect(r2.scheduledAt, DateTime(2026, 6, 14, 9, 10));
+      expect(r2.title, 'call baba');
+      expect(r2.category, ReminderCategory.calls);
+    });
+
+    test('45. parses seconds duration, possessive days, bare anchor hour, and tarikh date', () {
+      final sec = parser.parse('৩০ সেকেন্ড পর চুলা বন্ধ করবো', now: fixedNow).single;
+      expect(sec.scheduledAt, DateTime(2026, 6, 14, 9, 0, 30));
+      expect(sec.title, 'চুলা বন্ধ করবো');
+
+      final bareAnchor = parser.parse('কালকের সকাল ৮ গ্যাস বিল', now: fixedNow).single;
+      expect(bareAnchor.scheduledAt, DateTime(2026, 6, 15, 8, 0));
+      expect(bareAnchor.title, 'গ্যাস বিল');
+      expect(bareAnchor.category, ReminderCategory.bills);
+
+      final tarikh = parser.parse('১৫ তারিখে বিদ্যুৎ বিল দিবো', now: fixedNow).single;
+      expect(tarikh.scheduledAt, DateTime(2026, 6, 15, 8, 0));
+      expect(tarikh.title, 'বিদ্যুৎ বিল দিবো');
+      expect(tarikh.recurrence, isNull);
+    });
+  });
 }

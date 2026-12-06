@@ -19,8 +19,8 @@ class SttSessionResult {
   final String? audioFilePath;
 }
 
-/// Offline-first Speech-to-Text service configured for `bn_BD` with a safe
-/// mic-contention guard for concurrent voice-clip recording.
+/// Offline-first Speech-to-Text service configured for `bn_BD` with an Android
+/// mic-contention guard so `SpeechRecognizer` always receives clean audio.
 class SttService {
   SttService({
     SpeechToText? speechToText,
@@ -65,6 +65,14 @@ class SttService {
   String get currentTranscript => _currentTranscript;
   String? get resolvedLocaleId => _resolvedLocaleId;
 
+  /// On Android, starting `AudioRecorder` concurrently with `SpeechRecognizer`
+  /// silently steals microphone audio on most devices without throwing an
+  /// exception, causing `SpeechRecognizer` to receive silence and fail with
+  /// `error_speech_timeout`. Keep mic exclusive to STT on Android and rely on
+  /// `flutter_tts` (`bn-BD`) fallback for alarm playback.
+  static bool get supportsConcurrentRecording =>
+      !kIsWeb && defaultTargetPlatform != TargetPlatform.android;
+
   /// Requests microphone permission, initializes [SpeechToText], and resolves
   /// the `bn_BD` locale (falling back to device default if unavailable).
   Future<bool> initialize() async {
@@ -100,16 +108,23 @@ class SttService {
 
   /// Starts live speech recognition (`bn_BD` when available).
   ///
-  /// **Mic Contention Guard:** Attempts concurrent voice-clip recording via
-  /// [AudioService] only after STT has started. If Android denies simultaneous
-  /// mic access or throws a mic-busy exception, the error is caught cleanly and
-  /// the reminder gracefully relies on Bangla TTS playback.
+  /// **Mic Contention Guard:** On Android, concurrent `AudioRecorder` capture is
+  /// skipped so `SpeechRecognizer` keeps exclusive mic access and never starves
+  /// with `error_speech_timeout`. On platforms supporting concurrent capture,
+  /// any mic-busy exception is caught cleanly so STT never crashes.
   Future<bool> startListening({
     bool recordVoiceClip = true,
     void Function(SttSessionResult result)? onFinalResult,
   }) async {
     final ready = await initialize();
     if (!ready) return false;
+
+    // Ensure any previous session is cleanly reset before starting a new one.
+    if (_speech.isListening) {
+      try {
+        await _speech.cancel();
+      } catch (_) {}
+    }
 
     _currentTranscript = '';
     _pendingClipPath = null;
@@ -131,9 +146,9 @@ class SttService {
           localeId: _resolvedLocaleId,
           partialResults: true,
           cancelOnError: false,
-          listenMode: ListenMode.dictation,
+          listenMode: ListenMode.confirmation,
           listenFor: const Duration(seconds: 30),
-          pauseFor: const Duration(seconds: 3),
+          pauseFor: const Duration(seconds: 5),
         ),
       );
     } catch (e) {
@@ -143,8 +158,10 @@ class SttService {
       return false;
     }
 
-    // Mic Contention Guard: attempt concurrent voice-clip recording safely.
-    if (recordVoiceClip && audioService != null) {
+    // Mic Contention Guard: only attempt concurrent recording when safe.
+    if (recordVoiceClip &&
+        supportsConcurrentRecording &&
+        audioService != null) {
       await _tryStartConcurrentRecording();
     }
 
@@ -196,6 +213,28 @@ class SttService {
     _setListening(false);
   }
 
+  /// Translates raw Android/iOS speech recognizer error codes into clear,
+  /// human-friendly guidance.
+  static String formatErrorMessage(String rawError) {
+    final code = rawError.toLowerCase().trim();
+    if (code.contains('speech_timeout') || code.contains('no_match')) {
+      return 'No speech heard. Tap the mic and speak clearly (or type instead).';
+    }
+    if (code.contains('network')) {
+      return 'Speech recognizer needs internet or offline Bangla voice pack.';
+    }
+    if (code.contains('busy')) {
+      return 'Microphone is busy. Wait a moment and tap Try Again.';
+    }
+    if (code.contains('audio')) {
+      return 'Could not access microphone audio. Please try again.';
+    }
+    if (code.contains('permission')) {
+      return 'Microphone permission is required for voice reminders.';
+    }
+    return 'Could not recognize speech. Tap Try Again or type instead.';
+  }
+
   Future<void> _tryStartConcurrentRecording() async {
     try {
       final path = await audioService?.startRecording();
@@ -204,8 +243,6 @@ class SttService {
         _recordingActive = true;
       }
     } catch (e) {
-      // Expected on Android devices where SpeechRecognizer holds exclusive
-      // audio focus — fall back cleanly to Bangla TTS without disrupting STT.
       debugPrint(
         'SttService: concurrent AudioRecorder skipped due to mic contention ($e)',
       );
@@ -258,20 +295,36 @@ class SttService {
   void _handleStatus(String status) {
     if (status == SpeechToText.listeningStatus) {
       _setListening(true);
-    } else if (status == SpeechToText.notListeningStatus ||
-        status == SpeechToText.doneStatus) {
-      if (_isListening) {
+    } else if (status == SpeechToText.notListeningStatus) {
+      // Do NOT fire `_finishOnFinalResult()` yet — on Android, `notListening`
+      // often arrives milliseconds BEFORE the final `onResult(finalResult: true)`.
+      _setListening(false);
+    } else if (status == SpeechToText.doneStatus) {
+      if (_onFinalResult != null) {
         unawaited(_finishOnFinalResult());
+      } else {
+        _setListening(false);
       }
     }
   }
 
   void _handleError(SpeechRecognitionError error) {
-    debugPrint('SttService error: ${error.errorMsg} (permanent: ${error.permanent})');
+    debugPrint(
+      'SttService error: ${error.errorMsg} (permanent: ${error.permanent})',
+    );
+
+    // If partial speech was already recognized before timeout/no-match,
+    // salvage and deliver it rather than failing the user's capture!
+    if (_currentTranscript.trim().isNotEmpty && _onFinalResult != null) {
+      unawaited(_finishOnFinalResult());
+      return;
+    }
+
     if (error.permanent) {
+      _onFinalResult = null;
       unawaited(_stopConcurrentRecording());
       _setListening(false);
-      _emitError(error.errorMsg);
+      _emitError(formatErrorMessage(error.errorMsg));
     }
   }
 

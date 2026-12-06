@@ -312,6 +312,110 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         .requestExactAlarmPermission();
                   },
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    Icons.notifications_active_outlined,
+                    color: colorScheme.primary,
+                  ),
+                  title: Text(
+                    strings.isBangla
+                        ? 'টেস্ট নোটিফিকেশন পাঠান (এখনই)'
+                        : 'Send Test Notification (Now)',
+                  ),
+                  subtitle: Text(
+                    strings.isBangla
+                        ? 'নোটিফিকেশন ব্যানার ও সাউন্ড তাৎক্ষণিক যাচাই করুন'
+                        : 'Verify heads-up banner and sound immediately',
+                  ),
+                  trailing: const Icon(Icons.send_rounded, size: 20),
+                  onTap: () async {
+                    final alarmService = ref.read(alarmServiceProvider);
+                    final error = await alarmService.showTestNotification();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          error ??
+                              (strings.isBangla
+                                  ? 'টেস্ট নোটিফিকেশন পাঠানো হয়েছে!'
+                                  : 'Test notification sent! Check your notification shade.'),
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                        action: error != null
+                            ? SnackBarAction(
+                                label: strings.isBangla ? 'সেটিংস' : 'Open Settings',
+                                onPressed: alarmService.openNotificationSettings,
+                              )
+                            : null,
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    Icons.timer_outlined,
+                    color: colorScheme.primary,
+                  ),
+                  title: Text(
+                    strings.isBangla
+                        ? '১০ সেকেন্ড পর টেস্ট অ্যালার্ম'
+                        : 'Schedule 10s Test Alarm',
+                  ),
+                  subtitle: Text(
+                    strings.isBangla
+                        ? 'শিডিউল করা অ্যালার্ম ঠিক সময়ে বাজে কিনা যাচাই করুন'
+                        : 'Verify scheduled AlarmManager delivery in 10 seconds',
+                  ),
+                  trailing: const Icon(Icons.play_arrow_rounded, size: 22),
+                  onTap: () async {
+                    final alarmService = ref.read(alarmServiceProvider);
+                    final error =
+                        await alarmService.scheduleTestAlarmIn10Seconds();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          error ??
+                              (strings.isBangla
+                                  ? '১০ সেকেন্ড পর টেস্ট অ্যালার্ম বাজবে!'
+                                  : 'Test alarm scheduled — it will fire in 10 seconds!'),
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                        action: error != null
+                            ? SnackBarAction(
+                                label: strings.isBangla ? 'সেটিংস' : 'Open Settings',
+                                onPressed: alarmService.openNotificationSettings,
+                              )
+                            : null,
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    Icons.tune_rounded,
+                    color: colorScheme.primary,
+                  ),
+                  title: Text(
+                    strings.isBangla
+                        ? 'সিস্টেম নোটিফিকেশন সেটিংস'
+                        : 'System Notification Settings',
+                  ),
+                  subtitle: Text(
+                    strings.isBangla
+                        ? 'ব্যানার, লক-স্ক্রিন ও সাউন্ড চালু আছে কিনা দেখুন'
+                        : 'Ensure Banners, Lock Screen & Sound are enabled',
+                  ),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () async {
+                    await ref
+                        .read(alarmServiceProvider)
+                        .openNotificationSettings();
+                  },
+                ),
               ],
             ),
           ),

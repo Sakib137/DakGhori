@@ -28,6 +28,15 @@ class _FakeAlarmService extends AlarmService {
   }) async {}
 
   @override
+  Future<bool> areNotificationsEnabled() async => true;
+
+  @override
+  Future<bool> requestNotificationPermission() async => true;
+
+  @override
+  Future<bool> canScheduleExactAlarms() async => true;
+
+  @override
   Future<void> scheduleReminder(Reminder reminder, {DateTime? now}) async {
     scheduledReminders.add(reminder);
   }

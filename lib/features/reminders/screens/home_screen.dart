@@ -32,6 +32,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   ReminderTab _selectedTab = ReminderTab.today;
   bool _captureSheetOpen = false;
+  bool _exactAlarmsGranted = true;
 
   @override
   void initState() {
@@ -43,7 +44,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (ref.read(widgetVoiceLaunchCounterProvider) > 0) {
         unawaited(_openVoiceCapture());
       }
+      unawaited(_checkExactAlarmPermission());
     });
+  }
+
+  Future<void> _checkExactAlarmPermission() async {
+    try {
+      final allowed = await ref
+          .read(alarmServiceProvider)
+          .canScheduleExactAlarms();
+      if (mounted && allowed != _exactAlarmsGranted) {
+        setState(() => _exactAlarmsGranted = allowed);
+      }
+    } catch (_) {
+      // Ignore in widget tests / platforms without exact alarm channel.
+    }
   }
 
   Future<void> _openVoiceCapture() async {
@@ -282,7 +297,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ),
-          if (!settings.batteryWizardDismissed)
+          if (!_exactAlarmsGranted)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: _ExactAlarmPermissionBanner(
+                strings: strings,
+                onAllowTap: () async {
+                  await ref
+                      .read(alarmServiceProvider)
+                      .requestExactAlarmPermission();
+                  await _checkExactAlarmPermission();
+                },
+              ),
+            )
+          else if (!settings.batteryWizardDismissed)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: _BatteryReliabilityBanner(
@@ -347,6 +375,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         strings: strings,
         onMicTap: _openVoiceCapture,
         onKeyboardTap: _openQuickTextCapture,
+      ),
+    );
+  }
+}
+
+class _ExactAlarmPermissionBanner extends StatelessWidget {
+  const _ExactAlarmPermissionBanner({
+    required this.strings,
+    required this.onAllowTap,
+  });
+
+  final AppStrings strings;
+  final VoidCallback onAllowTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.alarm_add_rounded, size: 18, color: colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              strings.isBangla
+                  ? 'ঠিক সময়ে অ্যালার্ম বাজাতে "Alarms & reminders" অনুমতি দিন।'
+                  : 'Allow "Alarms & reminders" so notifications ring right on time.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onPrimaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onAllowTap,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Text(strings.isBangla ? 'অনুমতি দিন' : 'Allow'),
+          ),
+        ],
       ),
     );
   }

@@ -5,6 +5,21 @@ abstract final class BanglaNormalizer {
   static final RegExp _multiSpace = RegExp(r'\s+');
   static final RegExp _zeroWidth = RegExp(r'[\u200B-\u200D\uFEFF]');
 
+  static final RegExp _fillerPhrases = RegExp(
+    r'(?<![a-zA-Z0-9_\u0980-\u09FF])(?:'
+    r'remind\s+me\s+to|remind\s+me|set\s+(?:a\s+)?reminder\s+(?:to|for)?|'
+    r'set\s+(?:an\s+)?alarm\s+(?:to|for)?|'
+    r'amake\s+mone\s+koriye\s+di[ob]e?|mone\s+koriye\s+di[ob]e?|'
+    r'mone\s+korai\s+di[ob]e?|reminder\s+set\s+koro|reminder\s+dao|'
+    r'alarm\s+set\s+koro|alarm\s+dao|'
+    r'আমাকে\s+মনে\s+করিয়ে\s+দি[ওবে]*|মনে\s+করিয়ে\s+দি[ওবে]*|'
+    r'মনে\s+করিয়ে\s+দেবে|মনে\s+করাই\s+দিও|'
+    r'রিমাইন্ডার\s+সেট\s+করো|রিমাইন্ডার\s+দাও|রিমাইন্ডার\s+লাগাও|'
+    r'অ্যালার্ম\s+সেট\s+করো|অ্যালার্ম\s+দাও|ডেকে\s+দিও|জানিয়ে\s+দিও|আমাকে'
+    r')(?![a-zA-Z0-9_\u0980-\u09FF])',
+    caseSensitive: false,
+  );
+
   /// Converts Bangla digits (`০–৯`) to ASCII (`0–9`).
   static String normalizeDigits(String input) {
     final buffer = StringBuffer();
@@ -25,14 +40,24 @@ abstract final class BanglaNormalizer {
         .replaceAll('\u09AF\u09BC', '\u09DF'); // য + ় -> য়
   }
 
+  /// Normalizes Bangla/English meridiem notations (`এএম`, `পিএম`, `a.m.`, `p.m.`)
+  /// into canonical `am` / `pm` tokens for clock parsing.
+  static String normalizeMeridiem(String input) {
+    return input
+        .replaceAll(RegExp(r'\ba\.m\.?', caseSensitive: false), 'am')
+        .replaceAll(RegExp(r'\bp\.m\.?', caseSensitive: false), 'pm')
+        .replaceAll(RegExp(r'এ\s*এম'), 'am')
+        .replaceAll(RegExp(r'পি\s*এম'), 'pm');
+  }
+
   /// Full normalization pipeline for parser matching:
-  /// strips zero-width chars, normalizes Bangla nuktas & digits, and collapses
-  /// whitespace. Preserves letter casing so original casing can be retained
-  /// in titles; callers compare case-insensitively where needed.
+  /// strips zero-width chars, normalizes Bangla nuktas, digits & AM/PM, and
+  /// collapses whitespace.
   static String normalize(String input) {
     var result = input.replaceAll(_zeroWidth, '');
     result = normalizeBanglaNuktas(result);
     result = normalizeDigits(result);
+    result = normalizeMeridiem(result);
     result = result.replaceAll(_multiSpace, ' ').trim();
     return result;
   }
@@ -49,6 +74,7 @@ abstract final class BanglaNormalizer {
   /// Cleans up a task title after temporal spans have been stripped.
   static String cleanTitle(String text) {
     var result = text
+        .replaceAll(_fillerPhrases, ' ')
         .replaceAll(RegExp(r'[,;:|।\-–—]+'), ' ')
         .replaceAll(_multiSpace, ' ')
         .trim();

@@ -17,9 +17,11 @@ class BanglishParser {
 
   static String _wb(String pattern) => '$_lb(?:$pattern)$_rb';
 
-  static final String _numWordPattern = BanglishLexicon.numberWords.keys
-      .map(RegExp.escape)
-      .join('|');
+  static final String _numWordPattern = () {
+    final keys = BanglishLexicon.numberWords.keys.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    return keys.map(RegExp.escape).join('|');
+  }();
 
   static final String _weekdayPattern = () {
     final keys = BanglishLexicon.weekdays.keys.toList()
@@ -77,32 +79,41 @@ class BanglishParser {
   static final RegExp _halfHourDurationRegex = RegExp(
     _wb(
       r'(?:adha|adh|আধা|আধ)\s*(?:ghonta|ghanta|ঘণ্টা|ঘন্টা)\s*(?:por|pore|পর|পরে)|'
-      r'(?:in\s+)?half\s+(?:an\s+)?hour(?:\s+later)?',
+      r'(?:in|after)\s+half\s+(?:an\s+)?hour|'
+      r'half\s+(?:an\s+)?hour(?:\s+later)?',
     ),
     caseSensitive: false,
   );
   static final RegExp _oneAndHalfHourDurationRegex = RegExp(
-    _wb(r'(?:der|dera|দেড়)\s*(?:ghonta|ghanta|ঘণ্টা|ঘন্টা)\s*(?:por|pore|পর|পরে)'),
+    _wb(r'(?:der|dera|দেড়|দের)\s*(?:ghonta|ghanta|ঘণ্টা|ঘন্টা)\s*(?:por|pore|পর|পরে)'),
     caseSensitive: false,
   );
   static final RegExp _twoAndHalfHourDurationRegex = RegExp(
-    _wb(r'(?:arai|আড়াই)\s*(?:ghonta|ghanta|ঘণ্টা|ঘন্টা)\s*(?:por|pore|পর|পরে)'),
+    _wb(r'(?:arai|আড়াই|আরাই)\s*(?:ghonta|ghanta|ঘণ্টা|ঘন্টা)\s*(?:por|pore|পর|পরে)'),
     caseSensitive: false,
   );
   static final RegExp _hourDurationRegex = RegExp(
-    '$_lb(\\d+|$_numWordPattern)\\s*(?:ghonta|ghanta|hrs?|hours?|ঘণ্টা|ঘন্টা)\\s*(?:por|pore|later|পর|পরে)$_rb',
+    '$_lb(\\d+|$_numWordPattern)\\s*(?:ghonta|ghanta|hrs?|hours?|ঘণ্টা|ঘন্টা)\\s*(?:er\\s+moddhe|এর\\s+মধ্যে|por|pore|later|পর|পরে)$_rb',
     caseSensitive: false,
   );
-  static final RegExp _inHourDurationRegex = RegExp(
-    '$_lb(?:in)\\s+(\\d+|$_numWordPattern)\\s*(?:hrs?|hours?)$_rb',
+  static final RegExp _inOrAfterHourDurationRegex = RegExp(
+    '$_lb(?:in|after)\\s+(\\d+|$_numWordPattern)\\s*(?:hrs?|hours?)$_rb',
     caseSensitive: false,
   );
   static final RegExp _minuteDurationRegex = RegExp(
-    '$_lb(\\d+|$_numWordPattern)\\s*(?:minutes?|mins?|মিনিট)\\s*(?:por|pore|later|পর|পরে)$_rb',
+    '$_lb(\\d+|$_numWordPattern)\\s*(?:minutes?|mins?|মিনিটের|মিনিট)\\s*(?:er\\s+moddhe|এর\\s+মধ্যে|মধ্যে|por|pore|later|পর|পরে)$_rb',
     caseSensitive: false,
   );
-  static final RegExp _inMinuteDurationRegex = RegExp(
-    '$_lb(?:in)\\s+(\\d+|$_numWordPattern)\\s*(?:minutes?|mins?)$_rb',
+  static final RegExp _inOrAfterMinuteDurationRegex = RegExp(
+    '$_lb(?:in|after)\\s+(\\d+|$_numWordPattern)\\s*(?:minutes?|mins?)$_rb',
+    caseSensitive: false,
+  );
+  static final RegExp _secondDurationRegex = RegExp(
+    '$_lb(\\d+|$_numWordPattern)\\s*(?:seconds?|secs?|সেকেন্ডের|সেকেন্ড)\\s*(?:er\\s+moddhe|এর\\s+মধ্যে|মধ্যে|por|pore|later|পর|পরে)$_rb',
+    caseSensitive: false,
+  );
+  static final RegExp _inOrAfterSecondDurationRegex = RegExp(
+    '$_lb(?:in|after)\\s+(\\d+|$_numWordPattern)\\s*(?:seconds?|secs?)$_rb',
     caseSensitive: false,
   );
   static final RegExp _dayDurationRegex = RegExp(
@@ -129,31 +140,41 @@ class BanglishParser {
 
   // Clock idiom & time regexes.
   static final RegExp _sareRegex = RegExp(
-    '$_lb(?:sare|share|সাড়ে)\\s*(\\d{1,2}|$_numWordPattern)\\s*(?:tar\\s+sh?omoy|tay|ta|baje|টার\\s+সময়|টায়|টা|বাজে)?(?:\\s*(am|pm))?$_rb',
+    '$_lb(?:sare|share|সাড়ে|সারে)\\s*(\\d{1,2}|$_numWordPattern)\\s*(?:tar\\s+sh?omoy|tay|ta|te|baje|টার\\s+সময়|টায়|টা|টে|টো|বাজে)?(?:\\s*(am|pm))?$_rb',
     caseSensitive: false,
   );
   static final RegExp _poneRegex = RegExp(
-    '$_lb(?:pone|poune|পৌনে)\\s*(\\d{1,2}|$_numWordPattern)\\s*(?:tar\\s+sh?omoy|tay|ta|baje|টার\\s+সময়|টায়|টা|বাজে)?(?:\\s*(am|pm))?$_rb',
+    '$_lb(?:pone|poune|পৌনে)\\s*(\\d{1,2}|$_numWordPattern)\\s*(?:tar\\s+sh?omoy|tay|ta|te|baje|টার\\s+সময়|টায়|টা|টে|টো|বাজে)?(?:\\s*(am|pm))?$_rb',
     caseSensitive: false,
   );
   static final RegExp _soyaRegex = RegExp(
-    '$_lb(?:soya|shoya|sowa|সোয়া)\\s*(\\d{1,2}|$_numWordPattern)\\s*(?:tar\\s+sh?omoy|tay|ta|baje|টার\\s+সময়|টায়|টা|বাজে)?(?:\\s*(am|pm))?$_rb',
+    '$_lb(?:soya|shoya|sowa|সোয়া|সওয়া)\\s*(\\d{1,2}|$_numWordPattern)\\s*(?:tar\\s+sh?omoy|tay|ta|te|baje|টার\\s+সময়|টায়|টা|টে|টো|বাজে)?(?:\\s*(am|pm))?$_rb',
     caseSensitive: false,
   );
   static final RegExp _derTaRegex = RegExp(
-    '$_lb(?:der|dera|দেড়)\\s*(?:tar\\s+sh?omoy|tay|ta|টার\\s+সময়|টায়|টা)(?:\\s*(am|pm))?$_rb',
+    '$_lb(?:der|dera|দেড়|দের)\\s*(?:tar\\s+sh?omoy|tay|ta|টার\\s+সময়|টায়|টা|বাজে)(?:\\s*(am|pm))?$_rb',
     caseSensitive: false,
   );
   static final RegExp _araiTaRegex = RegExp(
-    '$_lb(?:arai|আড়াই)\\s*(?:tar\\s+sh?omoy|tay|ta|টার\\s+সময়|টায়|টা)(?:\\s*(am|pm))?$_rb',
+    '$_lb(?:arai|আড়াই|আরাই)\\s*(?:tar\\s+sh?omoy|tay|ta|টার\\s+সময়|টায়|টা|বাজে)(?:\\s*(am|pm))?$_rb',
     caseSensitive: false,
   );
-  static final RegExp _colonTimeRegex = RegExp(
-    '$_lb(?:at\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*(am|pm))?(?:\\s*(?:tar\\s+sh?omoy|tay|ta|te|e|baje|টার\\s+সময়|টায়|টা|এ|তে|বাজে))?$_rb',
+
+  // Spoken hour + minute without colon (common in Google bn_BD STT):
+  // e.g. "৫টা ৩০ মিনিটে", "সকাল ৮টা ১৫", "5 ta 30", "পাঁচটা ত্রিশ মিনিটে".
+  static final RegExp _hourTaMinuteRegex = RegExp(
+    '$_lb(\\d{1,2}|$_numWordPattern)\\s*(?:tay|ta|টায়|টা|টো|টে)\\s*(\\d{1,2}|$_numWordPattern)(?:\\s*(?:minutes?|mins?|মিনিটে|মিনিট|e|এ))?(?:\\s*(am|pm))?$_rb',
     caseSensitive: false,
   );
+
+  // Colon or dot time: "5:30 e", "৫:৩০ টায়", "5.30 pm", "৫.৩০ টায়".
+  static final RegExp _colonOrDotTimeRegex = RegExp(
+    '$_lb(?:at\\s+)?(\\d{1,2})[:.](\\d{2})(?:\\s*(am|pm))?(?:\\s*(?:tar\\s+sh?omoy|tay|ta|te|e|baje|টার\\s+সময়|টায়|টা|এ|তে|বাজে))?$_rb',
+    caseSensitive: false,
+  );
+
   static final RegExp _numericHourWithMarkerRegex = RegExp(
-    '$_lb(\\d{1,2})\\s*(?:tar\\s+sh?omoy|tay|ta|baje|টার\\s+সময়|টায়|টা|বাজে)(?:\\s*(am|pm))?$_rb',
+    '$_lb(\\d{1,2})\\s*(?:tar\\s+sh?omoy|tay|ta|baje|টার\\s+সময়|টায়|টা|টার|টো|টে|বাজে)(?:\\s*(am|pm))?$_rb',
     caseSensitive: false,
   );
   static final RegExp _numericHourAmPmRegex = RegExp(
@@ -164,51 +185,77 @@ class BanglishParser {
     '$_lb(?:at)\\s+(\\d{1,2})$_rb',
     caseSensitive: false,
   );
+
+  // Spoken hour word with marker ("pach tay", "পাঁচটায়", "দুটোয়", "তিনটে", "আটটা").
   static final RegExp _wordHourWithMarkerRegex = RegExp(
-    '$_lb(ek|dui|tin|char|pach|paach|choy|chhoy|sat|saat|shat|at|aat|noy|noi|dosh|egaro|baro|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়|দশ|এগারো|বারো)\\s*(?:tar\\s+sh?omoy|tay|ta|টার\\s+সময়|টায়|টা)(?:\\s*(am|pm))?$_rb',
+    '$_lb(ek|dui|tin|char|pach|paach|choy|chhoy|sat|saat|shat|at|aat|noy|noi|dosh|egaro|baro|'
+    'এক|দুই|দু|তিন|চার|পাঁচ|পাচ|ছয়|ছ|সাত|আট|নয়|ন|দশ|এগারো|এগার|বারো|বার)'
+    '\\s*(?:tar\\s+sh?omoy|tay|ta|টার\\s+সময়|টায়|টা|টার|টোয়|টো|টেয়|টে|বাজে)(?:\\s*(am|pm))?$_rb',
+    caseSensitive: false,
+  );
+
+  // Bare clock number right after a time-of-day anchor: e.g. "রাত ৯ ওষুধ", "sokal 8 gas bill".
+  static final RegExp _anchorPlusBareHourRegex = RegExp(
+    '$_lb(sokalbelay|sokal\\s+bela|sokaler|sokale|shokale|sokal|shokal|bhorer|bhore|bhor|morning|'
+    'সকালবেলায়|সকালবেলা|সকালের|সকালে|সকাল|ভোরের|ভোরে|ভোর|'
+    'dupurbelay|dupur\\s+bela|dupurer|dupure|dupur|noon|afternoon|'
+    'দুপুরবেলায়|দুপুরবেলা|দুপুরের|দুপুরে|দুপুর|'
+    'bikalbelay|bikelbelay|bikaler|bikeler|bikale|bikele|bikal|bikel|'
+    'বিকালবেলায়|বিকেলবেলায়|বিকালের|বিকেলের|বিকালে|বিকেলে|বিকাল|বিকেল|'
+    'sondhabelay|shondhabelay|sondhar|sondhay|shondhay|sondha|shondha|sondhe|evening|'
+    'সন্ধ্যাবেলায়|সন্ধ্যাবেলা|সন্ধ্যার|সন্ধ্যায়|সন্ধ্যা|সন্ধেবেলা|সন্ধেয়|সন্ধে|'
+    'raatbelay|ratbelay|raater|rater|raate|rate|raat|rat|raatre|tonight|night|'
+    'রাতবেলায়|রাতবেলা|রাতের|রাতে|রাত্রে|রাত্রিতে|রাত্রি|রাত)'
+    '\\s+(\\d{1,2})(?!\\s*(?:minutes?|mins?|ghonta|ghanta|hrs?|hours?|din|days?|seconds?|secs?|tarikh|kg|taka|মিনিট|ঘণ্টা|ঘন্টা|দিন|সেকেন্ড|তারিখ|কেজি|টাকা))$_rb',
     caseSensitive: false,
   );
 
   // Time-of-day anchor regexes.
   static final RegExp _sokalRegex = RegExp(
     _wb(
-      r'sokalbelay|sokal\s+bela|sokale|shokale|sokal|shokal|bhore|bhor|morning|'
-      r'সকালবেলায়|সকালবেলা|সকালে|সকাল|ভোরে|ভোর',
+      r'sokalbelay|sokal\s+bela|sokaler|sokale|shokale|sokal|shokal|bhorer|bhore|bhor|morning|'
+      r'সকালবেলায়|সকালবেলা|সকালের|সকালে|সকাল|ভোরবেলায়|ভোরবেলা|ভোরের|ভোরে|ভোর',
     ),
     caseSensitive: false,
   );
   static final RegExp _dupurRegex = RegExp(
     _wb(
-      r'dupurbelay|dupur\s+bela|dupure|dupur|noon|afternoon|'
-      r'দুপুরবেলায়|দুপুরবেলা|দুপুরে|দুপুর',
+      r'dupurbelay|dupur\s+bela|dupurer|dupure|dupur|noon|afternoon|'
+      r'দুপুরবেলায়|দুপুরবেলা|দুপুরের|দুপুরে|দুপুর',
     ),
     caseSensitive: false,
   );
   static final RegExp _bikalRegex = RegExp(
     _wb(
-      r'bikalbelay|bikelbelay|bikal\s+bela|bikel\s+bela|bikale|bikele|bikal|bikel|'
-      r'বিকালবেলায়|বিকেলবেলায়|বিকালবেলা|বিকেলবেলা|বিকালে|বিকেলে|বিকাল|বিকেল',
+      r'bikalbelay|bikelbelay|bikal\s+bela|bikel\s+bela|bikaler|bikeler|bikale|bikele|bikal|bikel|'
+      r'বিকালবেলায়|বিকেলবেলায়|বিকালবেলা|বিকেলবেলা|বিকালের|বিকেলের|বিকালে|বিকেলে|বিকাল|বিকেল',
     ),
     caseSensitive: false,
   );
   static final RegExp _sondhaRegex = RegExp(
     _wb(
-      r'sondhabelay|shondhabelay|sondha\s+bela|sondhay|shondhay|sondha|shondha|evening|'
-      r'সন্ধ্যাবেলায়|সন্ধ্যাবেলা|সন্ধ্যায়|সন্ধ্যা',
+      r'sondhabelay|shondhabelay|sondha\s+bela|sondhar|sondhay|shondhay|sondha|shondha|sondhe|evening|'
+      r'সন্ধ্যাবেলায়|সন্ধ্যাবেলা|সন্ধ্যার|সন্ধ্যায়|সন্ধ্যা|সন্ধেবেলায়|সন্ধেবেলা|সন্ধেয়|সন্ধে',
     ),
     caseSensitive: false,
   );
   static final RegExp _raatRegex = RegExp(
     _wb(
-      r'raatbelay|ratbelay|raat\s+bela|raate|rate|raat|rat|tonight|night|'
-      r'রাতবেলায়|রাতবেলা|রাতে|রাত',
+      r'raatbelay|ratbelay|raat\s+bela|raater|rater|raate|rate|raatre|raat|rat|tonight|night|'
+      r'রাতবেলায়|রাতবেলা|রাতের|রাতে|রাত্রে|রাত্রিতে|রাত্রি|রাত|মধ্যরাতে|মধ্যরাত',
     ),
+    caseSensitive: false,
+  );
+
+  // Non-recurring calendar day-of-month ("১৫ তারিখে", "15 tarikh").
+  static final RegExp _dayOfMonthRegex = RegExp(
+    '$_lb(\\d{1,2})\\s*(?:tarikhe|tarikh|তারিখে|তারিখ)$_rb',
     caseSensitive: false,
   );
 
   // Relative day & weekday regexes.
   static final RegExp _multiWordRelativeDayRegex = RegExp(
-    _wb(r'day\s+after\s+tomorrow|agami\s+kal|আগামী\s+কাল|আগামী\s+পরশু'),
+    _wb(r'day\s+after\s+tomorrow|agami\s+kal|আগামী\s+কাল|আগামী\s+পরশু|this\s+evening|this\s+morning|this\s+afternoon'),
     caseSensitive: false,
   );
   static final RegExp _relativeDayRegex = RegExp(
@@ -277,9 +324,6 @@ class BanglishParser {
       return [normalized];
     }
 
-    // Merge timeless fragments onto their adjacent timed clause so phrases like
-    // "sokale chal ar dal kinbo tarpor bikele phone dibo" keep "chal ar dal"
-    // together while still splitting into two reminders.
     final merged = <String>[];
     var leadingBuffer = '';
 
@@ -375,6 +419,7 @@ class BanglishParser {
     // 1. Recurrence patterns.
     RecurrenceRule? recurrence;
     int? targetWeekday;
+    int? explicitDayOfMonth;
 
     for (final m in _intervalDaysRecurrenceRegex.allMatches(text)) {
       if (overlaps(m.start, m.end)) continue;
@@ -494,7 +539,7 @@ class BanglishParser {
       break;
     }
 
-    // 3. Relative durations.
+    // 3. Relative durations (hours, minutes, seconds, days).
     Duration? relativeDuration;
     int? explicitDayOffset;
 
@@ -537,7 +582,7 @@ class BanglishParser {
     }
 
     if (relativeDuration == null) {
-      for (final regex in [_hourDurationRegex, _inHourDurationRegex]) {
+      for (final regex in [_hourDurationRegex, _inOrAfterHourDurationRegex]) {
         for (final m in regex.allMatches(text)) {
           if (overlaps(m.start, m.end)) continue;
           final h = BanglaNormalizer.parseNumberToken(m.group(1)!);
@@ -552,12 +597,33 @@ class BanglishParser {
     }
 
     if (relativeDuration == null) {
-      for (final regex in [_minuteDurationRegex, _inMinuteDurationRegex]) {
+      for (final regex in [
+        _minuteDurationRegex,
+        _inOrAfterMinuteDurationRegex,
+      ]) {
         for (final m in regex.allMatches(text)) {
           if (overlaps(m.start, m.end)) continue;
           final min = BanglaNormalizer.parseNumberToken(m.group(1)!);
           if (min != null && min > 0) {
             relativeDuration = Duration(minutes: min);
+            consume(m);
+            break;
+          }
+        }
+        if (relativeDuration != null) break;
+      }
+    }
+
+    if (relativeDuration == null) {
+      for (final regex in [
+        _secondDurationRegex,
+        _inOrAfterSecondDurationRegex,
+      ]) {
+        for (final m in regex.allMatches(text)) {
+          if (overlaps(m.start, m.end)) continue;
+          final sec = BanglaNormalizer.parseNumberToken(m.group(1)!);
+          if (sec != null && sec > 0) {
+            relativeDuration = Duration(seconds: sec);
             consume(m);
             break;
           }
@@ -580,6 +646,8 @@ class BanglishParser {
 
     // 4. Clock times & local idioms.
     _ClockSignal? clockSignal;
+    TimeOfDayAnchor? timeAnchor;
+    var impliedTonight = false;
 
     // 4a. sare X -> X:30
     for (final m in _sareRegex.allMatches(text)) {
@@ -659,9 +727,28 @@ class BanglishParser {
       }
     }
 
-    // 4f. HH:MM
+    // 4f. Spoken hour + minute without colon ("৫টা ৩০ মিনিটে", "5 ta 30")
     if (clockSignal == null) {
-      for (final m in _colonTimeRegex.allMatches(text)) {
+      for (final m in _hourTaMinuteRegex.allMatches(text)) {
+        if (overlaps(m.start, m.end)) continue;
+        final h = BanglaNormalizer.parseNumberToken(m.group(1)!);
+        final min = BanglaNormalizer.parseNumberToken(m.group(2)!);
+        if (h != null && min != null && h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+          clockSignal = _ClockSignal(
+            hour: h,
+            minute: min,
+            meridiem: m.group(3)?.toLowerCase(),
+            is24Hour: h >= 13 || h == 0,
+          );
+          consume(m);
+          break;
+        }
+      }
+    }
+
+    // 4g. HH:MM or HH.MM
+    if (clockSignal == null) {
+      for (final m in _colonOrDotTimeRegex.allMatches(text)) {
         if (overlaps(m.start, m.end)) continue;
         final h = int.tryParse(m.group(1)!);
         final min = int.tryParse(m.group(2)!);
@@ -678,7 +765,7 @@ class BanglishParser {
       }
     }
 
-    // 4g. Numeric hour with marker ("5 tay", "5 pm", "at 5")
+    // 4h. Numeric hour with marker ("5 tay", "৫টায়", "5 pm", "at 5")
     if (clockSignal == null) {
       for (final regex in [
         _numericHourWithMarkerRegex,
@@ -704,7 +791,7 @@ class BanglishParser {
       }
     }
 
-    // 4h. Spoken hour word with marker ("pach tay", "পাঁচটায়")
+    // 4i. Spoken hour word with marker ("pach tay", "পাঁচটায়", "দুটোয়", "তিনটে")
     if (clockSignal == null) {
       for (final m in _wordHourWithMarkerRegex.allMatches(text)) {
         if (overlaps(m.start, m.end)) continue;
@@ -721,38 +808,63 @@ class BanglishParser {
       }
     }
 
-    // 5. Time-of-day anchors.
-    TimeOfDayAnchor? timeAnchor;
-    var impliedTonight = false;
-
-    final anchorMatchers = <(TimeOfDayAnchor, RegExp)>[
-      (TimeOfDayAnchor.sokal, _sokalRegex),
-      (TimeOfDayAnchor.dupur, _dupurRegex),
-      (TimeOfDayAnchor.bikal, _bikalRegex),
-      (TimeOfDayAnchor.sondha, _sondhaRegex),
-      (TimeOfDayAnchor.raat, _raatRegex),
-    ];
-
-    for (final (anchor, regex) in anchorMatchers) {
-      for (final m in regex.allMatches(text)) {
+    // 4j. Time-of-day anchor + bare clock hour ("সকাল ৮ গ্যাস বিল", "রাত ৯ ওষুধ")
+    if (clockSignal == null) {
+      for (final m in _anchorPlusBareHourRegex.allMatches(text)) {
         if (overlaps(m.start, m.end)) continue;
-        timeAnchor = anchor;
-        if (m.group(0)!.toLowerCase() == 'tonight') {
-          impliedTonight = true;
+        final anchorToken = m.group(1)!.toLowerCase();
+        final h = int.tryParse(m.group(2)!);
+        final mapped = _mapTimeAnchorToken(anchorToken);
+        if (mapped != null && h != null && h >= 1 && h <= 12) {
+          timeAnchor = mapped;
+          if (anchorToken == 'tonight') impliedTonight = true;
+          clockSignal = _ClockSignal(hour: h, minute: 0);
+          consume(m);
+          break;
         }
-        consume(m);
-        break;
       }
-      if (timeAnchor != null) break;
     }
 
-    // 6. Relative days & weekdays.
+    // 5. Time-of-day anchors.
+    if (timeAnchor == null) {
+      final anchorMatchers = <(TimeOfDayAnchor, RegExp)>[
+        (TimeOfDayAnchor.sokal, _sokalRegex),
+        (TimeOfDayAnchor.dupur, _dupurRegex),
+        (TimeOfDayAnchor.bikal, _bikalRegex),
+        (TimeOfDayAnchor.sondha, _sondhaRegex),
+        (TimeOfDayAnchor.raat, _raatRegex),
+      ];
+
+      for (final (anchor, regex) in anchorMatchers) {
+        for (final m in regex.allMatches(text)) {
+          if (overlaps(m.start, m.end)) continue;
+          timeAnchor = anchor;
+          if (m.group(0)!.toLowerCase() == 'tonight') {
+            impliedTonight = true;
+          }
+          consume(m);
+          break;
+        }
+        if (timeAnchor != null) break;
+      }
+    }
+
+    // 6. Relative days, calendar day-of-month, & weekdays.
     if (explicitDayOffset == null) {
       for (final m in _multiWordRelativeDayRegex.allMatches(text)) {
         if (overlaps(m.start, m.end)) continue;
         final phrase = m.group(0)!.toLowerCase();
         if (phrase.contains('tomorrow') || phrase.contains('পরশু')) {
           explicitDayOffset = 2;
+        } else if (phrase.startsWith('this ')) {
+          explicitDayOffset = 0;
+          if (phrase.contains('morning')) {
+            timeAnchor ??= TimeOfDayAnchor.sokal;
+          } else if (phrase.contains('afternoon')) {
+            timeAnchor ??= TimeOfDayAnchor.dupur;
+          } else if (phrase.contains('evening')) {
+            timeAnchor ??= TimeOfDayAnchor.sondha;
+          }
         } else {
           explicitDayOffset = 1;
         }
@@ -777,6 +889,19 @@ class BanglishParser {
       explicitDayOffset = 0;
     }
 
+    if (explicitDayOffset == null &&
+        recurrence?.frequency != RecurrenceFrequency.monthly) {
+      for (final m in _dayOfMonthRegex.allMatches(text)) {
+        if (overlaps(m.start, m.end)) continue;
+        final day = int.tryParse(m.group(1)!);
+        if (day != null && day >= 1 && day <= 31) {
+          explicitDayOfMonth = day;
+          consume(m);
+          break;
+        }
+      }
+    }
+
     if (targetWeekday == null) {
       for (final m in _weekdayRegex.allMatches(text)) {
         if (overlaps(m.start, m.end)) continue;
@@ -793,12 +918,22 @@ class BanglishParser {
       recurrence: recurrence,
       relativeDuration: relativeDuration,
       explicitDayOffset: explicitDayOffset,
+      explicitDayOfMonth: explicitDayOfMonth,
       targetWeekday: targetWeekday,
       prayerSignal: prayerSignal,
       clockSignal: clockSignal,
       timeAnchor: timeAnchor,
       consumedSpans: consumed,
     );
+  }
+
+  TimeOfDayAnchor? _mapTimeAnchorToken(String token) {
+    if (_sokalRegex.hasMatch(token)) return TimeOfDayAnchor.sokal;
+    if (_dupurRegex.hasMatch(token)) return TimeOfDayAnchor.dupur;
+    if (_bikalRegex.hasMatch(token)) return TimeOfDayAnchor.bikal;
+    if (_sondhaRegex.hasMatch(token)) return TimeOfDayAnchor.sondha;
+    if (_raatRegex.hasMatch(token)) return TimeOfDayAnchor.raat;
+    return null;
   }
 
   _ResolvedSchedule _resolveDateTime(
@@ -810,7 +945,7 @@ class BanglishParser {
   }) {
     final today = DateTime(now.year, now.month, now.day);
 
-    // Case 1: Relative hour/minute duration ("30 minute por", "2 ghonta por").
+    // Case 1: Relative hour/minute/second duration ("30 minute por", "10 second por").
     if (signals.relativeDuration != null) {
       return _ResolvedSchedule(
         scheduledAt: now.add(signals.relativeDuration!),
@@ -820,6 +955,7 @@ class BanglishParser {
 
     final hasExplicitCalendarDay =
         signals.explicitDayOffset != null ||
+        signals.explicitDayOfMonth != null ||
         signals.targetWeekday != null ||
         signals.recurrence?.frequency == RecurrenceFrequency.monthly;
 
@@ -861,6 +997,12 @@ class BanglishParser {
             signals.recurrence!.dayOfMonth!,
           );
           scheduled = buildForDate(nextMonth);
+        } else if (signals.explicitDayOfMonth != null) {
+          final nextMonth = _nextMonthDate(
+            effectiveBaseDate,
+            signals.explicitDayOfMonth!,
+          );
+          scheduled = buildForDate(nextMonth);
         } else {
           scheduled = buildForDate(effectiveBaseDate.add(const Duration(days: 1)));
         }
@@ -876,8 +1018,6 @@ class BanglishParser {
     if (signals.clockSignal != null) {
       final clock = signals.clockSignal!;
 
-      // Ambiguous 12-hour clock with no AM/PM, no anchor, and no explicit day:
-      // roll to the very next upcoming occurrence.
       if (!clock.is24Hour &&
           clock.meridiem == null &&
           signals.timeAnchor == null &&
@@ -893,7 +1033,6 @@ class BanglishParser {
       );
 
       var dateForClock = effectiveBaseDate;
-      // "raat 12 tay" refers to midnight at the end of that day (00:00 next day).
       if (signals.timeAnchor == TimeOfDayAnchor.raat &&
           clock.hour == 12 &&
           clock.meridiem == null) {
@@ -911,6 +1050,12 @@ class BanglishParser {
           final nextMonth = _nextMonthDate(
             dateForClock,
             signals.recurrence!.dayOfMonth!,
+          );
+          scheduled = resolvedClock.onDate(nextMonth);
+        } else if (signals.explicitDayOfMonth != null) {
+          final nextMonth = _nextMonthDate(
+            dateForClock,
+            signals.explicitDayOfMonth!,
           );
           scheduled = resolvedClock.onDate(nextMonth);
         } else {
@@ -940,6 +1085,12 @@ class BanglishParser {
             signals.recurrence!.dayOfMonth!,
           );
           scheduled = anchorClock.onDate(nextMonth);
+        } else if (signals.explicitDayOfMonth != null) {
+          final nextMonth = _nextMonthDate(
+            effectiveBaseDate,
+            signals.explicitDayOfMonth!,
+          );
+          scheduled = anchorClock.onDate(nextMonth);
         } else {
           scheduled = scheduled.add(const Duration(days: 1));
         }
@@ -953,8 +1104,6 @@ class BanglishParser {
 
     // Case 5: Day, weekday, or recurrence only (no explicit time/anchor).
     if (signals.explicitDayOffset == 0) {
-      // Explicit "aaj" with no clock time: pick the next upcoming anchor today,
-      // or 1 hour from now if all anchors have passed.
       for (final candidateClock in anchors.orderedTimes) {
         final candidate = candidateClock.onDate(today);
         if (candidate.isAfter(now)) {
@@ -979,6 +1128,12 @@ class BanglishParser {
         final nextMonth = _nextMonthDate(
           effectiveBaseDate,
           signals.recurrence!.dayOfMonth!,
+        );
+        scheduled = defaultClock.onDate(nextMonth);
+      } else if (signals.explicitDayOfMonth != null) {
+        final nextMonth = _nextMonthDate(
+          effectiveBaseDate,
+          signals.explicitDayOfMonth!,
         );
         scheduled = defaultClock.onDate(nextMonth);
       } else {
@@ -1008,11 +1163,15 @@ class BanglishParser {
       return today.add(Duration(days: normalizedDelta));
     }
 
-    if (signals.recurrence?.frequency == RecurrenceFrequency.monthly) {
-      final day = signals.recurrence!.dayOfMonth!;
-      final thisMonth = _clampedDate(today.year, today.month, day);
+    final targetDom =
+        signals.recurrence?.frequency == RecurrenceFrequency.monthly
+        ? signals.recurrence!.dayOfMonth!
+        : signals.explicitDayOfMonth;
+
+    if (targetDom != null) {
+      final thisMonth = _clampedDate(today.year, today.month, targetDom);
       if (thisMonth.isBefore(today)) {
-        return _nextMonthDate(today, day);
+        return _nextMonthDate(today, targetDom);
       }
       return thisMonth;
     }
@@ -1066,7 +1225,6 @@ class BanglishParser {
       return ClockTime(resolvedHour, clock.minute);
     }
 
-    // Daytime heuristic when an explicit day is specified without AM/PM.
     final h = clock.hour;
     final heuristicHour = (h >= 1 && h <= 6) ? h + 12 : h;
     return ClockTime(heuristicHour, clock.minute);
@@ -1080,8 +1238,6 @@ class BanglishParser {
       return noon.isAfter(now) ? noon : noon.add(const Duration(days: 1));
     }
 
-    // Hours 1–5 without an explicit AM/sokal marker naturally refer to
-    // afternoon/evening (13:00–17:00) in everyday reminders.
     if (hour12 >= 1 && hour12 <= 5) {
       final pmToday =
           DateTime(today.year, today.month, today.day, hour12 + 12, minute);
@@ -1090,7 +1246,6 @@ class BanglishParser {
           : pmToday.add(const Duration(days: 1));
     }
 
-    // Hours 6–11: check today AM, then today PM, then tomorrow AM.
     final amToday = DateTime(today.year, today.month, today.day, hour12, minute);
     if (amToday.isAfter(now)) return amToday;
 
@@ -1173,7 +1328,6 @@ class BanglishParser {
     final sorted = List<_Span>.from(spans)
       ..sort((a, b) => a.start.compareTo(b.start));
 
-    // Merge any overlapping or contiguous spans.
     final merged = <_Span>[];
     for (final span in sorted) {
       if (merged.isEmpty || span.start > merged.last.end) {
@@ -1239,6 +1393,7 @@ class _TemporalSignals {
     required this.recurrence,
     required this.relativeDuration,
     required this.explicitDayOffset,
+    required this.explicitDayOfMonth,
     required this.targetWeekday,
     required this.prayerSignal,
     required this.clockSignal,
@@ -1249,6 +1404,7 @@ class _TemporalSignals {
   final RecurrenceRule? recurrence;
   final Duration? relativeDuration;
   final int? explicitDayOffset;
+  final int? explicitDayOfMonth;
   final int? targetWeekday;
   final _PrayerSignal? prayerSignal;
   final _ClockSignal? clockSignal;
@@ -1259,6 +1415,7 @@ class _TemporalSignals {
       recurrence != null ||
       relativeDuration != null ||
       explicitDayOffset != null ||
+      explicitDayOfMonth != null ||
       targetWeekday != null ||
       prayerSignal != null ||
       clockSignal != null ||

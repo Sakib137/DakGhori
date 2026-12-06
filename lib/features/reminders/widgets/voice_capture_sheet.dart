@@ -98,7 +98,7 @@ class _VoiceCaptureSheetState extends ConsumerState<VoiceCaptureSheet>
     });
 
     await stt.startListening(
-      recordVoiceClip: true,
+      recordVoiceClip: SttService.supportsConcurrentRecording,
       onFinalResult: _handleSessionComplete,
     );
   }

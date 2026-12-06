@@ -48,7 +48,10 @@ class AlarmService {
     FlutterLocalNotificationsPlugin? plugin,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
-  static const String alarmChannelId = 'dakghori_alarms';
+  /// Fresh v2 channel with `Importance.max` and standard notification audio
+  /// attributes so heads-up banners, sound, and vibration work reliably across
+  /// Honor, Xiaomi, Samsung, Vivo, Realme, and Pixel devices.
+  static const String alarmChannelId = 'dakghori_alarms_v2';
   static const String alarmChannelName = 'DakGhori Alarms';
   static const String alarmChannelDescription =
       'High-priority voice and TTS reminder alarms from DakGhori.';
@@ -82,9 +85,7 @@ class AlarmService {
 
     await _configureLocalTimezone();
 
-    const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
-    );
+    const androidSettings = AndroidInitializationSettings('ic_stat_dakghori');
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -117,12 +118,23 @@ class AlarmService {
           importance: Importance.max,
           playSound: true,
           enableVibration: true,
-          audioAttributesUsage: AudioAttributesUsage.alarm,
+          enableLights: true,
+          showBadge: true,
         ),
       );
     }
 
     _initialized = true;
+  }
+
+  /// Returns whether notifications are currently enabled at the OS level.
+  Future<bool> areNotificationsEnabled() async {
+    final androidPlugin = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (androidPlugin == null) return true;
+    return await androidPlugin.areNotificationsEnabled() ?? false;
   }
 
   /// Requests Android 13+ `POST_NOTIFICATIONS` permission at runtime.
@@ -133,6 +145,15 @@ class AlarmService {
         >();
     if (androidPlugin == null) return true;
     return await androidPlugin.requestNotificationsPermission() ?? false;
+  }
+
+  /// Opens the OS notification settings page for DakGhori.
+  Future<void> openNotificationSettings() async {
+    try {
+      await _plugin.openAppNotificationSettings();
+    } catch (e) {
+      debugPrint('AlarmService: failed opening notification settings ($e)');
+    }
   }
 
   /// Requests Android 13+/14+ `SCHEDULE_EXACT_ALARM` special access via system
@@ -156,13 +177,91 @@ class AlarmService {
     return await androidPlugin.canScheduleExactNotifications() ?? false;
   }
 
-  /// Schedules an alarm notification for [reminder] using
-  /// [AndroidScheduleMode.exactAllowWhileIdle] when exact alarm access is
-  /// granted, gracefully falling back to
-  /// [AndroidScheduleMode.inexactAllowWhileIdle] if denied on Android 14+.
+  /// Fires an immediate heads-up test notification so the user can verify
+  /// sound, banner, and permissions in 1 tap.
+  ///
+  /// Returns `null` on success, or an actionable error message if notifications
+  /// are disabled or failed.
+  Future<String?> showTestNotification() async {
+    try {
+      if (!_initialized) {
+        await initialize();
+      }
+      var enabled = await areNotificationsEnabled();
+      if (!enabled) {
+        await requestNotificationPermission();
+        enabled = await areNotificationsEnabled();
+      }
+      if (!enabled) {
+        return 'Notifications are blocked in Android Settings. Tap "Open Settings" to allow DakGhori.';
+      }
+
+      await _plugin.show(
+        id: 999999,
+        title: 'DakGhori • ডাকঘড়ি',
+        body: 'Notifications are working! ঠিক সময়ে ডাকবে।',
+        notificationDetails: _buildNotificationDetails(
+          fullScreenIntent: false,
+          autoCancel: true,
+          includeActions: false,
+        ),
+      );
+      return null;
+    } catch (e) {
+      debugPrint('AlarmService: showTestNotification failed ($e)');
+      return 'Failed to send notification: $e';
+    }
+  }
+
+  /// Schedules a real test alarm 10 seconds from now to verify `AlarmManager`
+  /// and `ScheduledNotificationReceiver` delivery end-to-end.
+  ///
+  /// Returns `null` on success, or an error message if scheduling failed.
+  Future<String?> scheduleTestAlarmIn10Seconds() async {
+    try {
+      if (!_initialized) {
+        await initialize();
+      }
+      var enabled = await areNotificationsEnabled();
+      if (!enabled) {
+        await requestNotificationPermission();
+        enabled = await areNotificationsEnabled();
+      }
+      if (!enabled) {
+        return 'Notifications are blocked in Android Settings.';
+      }
+
+      final target = tz.TZDateTime.now(
+        tz.local,
+      ).add(const Duration(seconds: 10));
+      final details = _buildNotificationDetails(
+        fullScreenIntent: true,
+        autoCancel: true,
+        includeActions: false,
+      );
+
+      await _scheduleWithSafeFallback(
+        id: 999998,
+        title: 'DakGhori Test Alarm • ডাকঘড়ি',
+        body: '10-second scheduled alarm fired right on time!',
+        scheduledDate: target,
+        notificationDetails: details,
+        payload: '',
+        matchDateTimeComponents: null,
+      );
+      return null;
+    } catch (e) {
+      debugPrint('AlarmService: scheduleTestAlarmIn10Seconds failed ($e)');
+      return 'Failed to schedule test alarm: $e';
+    }
+  }
+
+  /// Schedules an alarm notification for [reminder] using Android's Doze-proof
+  /// `alarmClock` mode when exact alarms are permitted, with safe fallback to
+  /// `exactAllowWhileIdle` and `inexactAllowWhileIdle`.
   ///
   /// When `reminder.nagMode == true`, also schedules up to [maxNagRetries]
-  /// follow-up exact alarms every 5 minutes until cancelled on Done/Snooze.
+  /// follow-up alarms every 5 minutes until cancelled on Done/Snooze.
   Future<void> scheduleReminder(Reminder reminder, {DateTime? now}) async {
     if (!_initialized) {
       await initialize();
@@ -173,30 +272,31 @@ class AlarmService {
     // Clear any stale Nag Mode retries before scheduling fresh ones.
     await cancelNagRetries(reminder.id);
 
-    final scheduledTz = tz.TZDateTime.from(reminder.scheduledAt, tz.local);
+    var scheduledTz = tz.TZDateTime.from(reminder.scheduledAt, tz.local);
     final nowTz = now != null
         ? tz.TZDateTime.from(now, tz.local)
         : tz.TZDateTime.now(tz.local);
     final matchComponents = _mapRecurrence(reminder.recurrenceRule);
 
     if (matchComponents == null && !scheduledTz.isAfter(nowTz)) {
-      return;
+      // Grace window: if the reminder just slipped a few seconds behind during
+      // the 3-second confirmation countdown, fire it in 2 seconds rather than
+      // silently dropping it.
+      if (nowTz.difference(scheduledTz) <= const Duration(seconds: 15)) {
+        scheduledTz = nowTz.add(const Duration(seconds: 2));
+      } else {
+        return;
+      }
     }
-
-    final exactAllowed = await canScheduleExactAlarms();
-    final scheduleMode = exactAllowed
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
 
     final details = _buildNotificationDetails();
 
-    await scheduleNotificationPlatform(
+    await _scheduleWithSafeFallback(
       id: reminder.id,
       title: 'DakGhori',
       body: reminder.title,
       scheduledDate: scheduledTz,
       notificationDetails: details,
-      androidScheduleMode: scheduleMode,
       payload: reminder.id.toString(),
       matchDateTimeComponents: matchComponents,
     );
@@ -207,17 +307,61 @@ class AlarmService {
         final retryTz = tz.TZDateTime.from(retryTime, tz.local);
         if (!retryTz.isAfter(nowTz)) continue;
 
-        await scheduleNotificationPlatform(
+        await _scheduleWithSafeFallback(
           id: nagNotificationId(reminder.id, i),
           title: 'DakGhori • Reminder',
           body: reminder.title,
           scheduledDate: retryTz,
           notificationDetails: details,
-          androidScheduleMode: scheduleMode,
           payload: reminder.id.toString(),
           matchDateTimeComponents: null,
         );
       }
+    }
+  }
+
+  Future<void> _scheduleWithSafeFallback({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required NotificationDetails notificationDetails,
+    required String payload,
+    required DateTimeComponents? matchDateTimeComponents,
+  }) async {
+    final exactAllowed = await canScheduleExactAlarms();
+    final preferredModes = exactAllowed
+        ? const [
+            AndroidScheduleMode.alarmClock,
+            AndroidScheduleMode.exactAllowWhileIdle,
+            AndroidScheduleMode.inexactAllowWhileIdle,
+          ]
+        : const [AndroidScheduleMode.inexactAllowWhileIdle];
+
+    Object? lastError;
+    for (final mode in preferredModes) {
+      try {
+        await scheduleNotificationPlatform(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledDate,
+          notificationDetails: notificationDetails,
+          androidScheduleMode: mode,
+          payload: payload,
+          matchDateTimeComponents: matchDateTimeComponents,
+        );
+        return;
+      } catch (e) {
+        lastError = e;
+        debugPrint(
+          'AlarmService: schedule mode $mode failed for id=$id ($e), trying fallback',
+        );
+      }
+    }
+
+    if (lastError != null) {
+      debugPrint('AlarmService: all schedule modes failed for id=$id ($lastError)');
     }
   }
 
@@ -290,33 +434,43 @@ class AlarmService {
     }
   }
 
-  NotificationDetails _buildNotificationDetails() {
+  NotificationDetails _buildNotificationDetails({
+    bool fullScreenIntent = true,
+    bool autoCancel = false,
+    bool includeActions = true,
+  }) {
     return NotificationDetails(
       android: AndroidNotificationDetails(
         alarmChannelId,
         alarmChannelName,
         channelDescription: alarmChannelDescription,
+        icon: 'ic_stat_dakghori',
         importance: Importance.max,
         priority: Priority.max,
+        ticker: 'DakGhori Reminder',
         category: AndroidNotificationCategory.alarm,
-        fullScreenIntent: true,
+        fullScreenIntent: fullScreenIntent,
         visibility: NotificationVisibility.public,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-        autoCancel: false,
-        actions: const [
-          AndroidNotificationAction(
-            actionDone,
-            'Done',
-            showsUserInterface: false,
-            cancelNotification: true,
-          ),
-          AndroidNotificationAction(
-            actionSnooze15m,
-            'Snooze +15m',
-            showsUserInterface: false,
-            cancelNotification: true,
-          ),
-        ],
+        playSound: true,
+        enableVibration: true,
+        enableLights: true,
+        autoCancel: autoCancel,
+        actions: includeActions
+            ? const [
+                AndroidNotificationAction(
+                  actionDone,
+                  'Done',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+                AndroidNotificationAction(
+                  actionSnooze15m,
+                  'Snooze +15m',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+              ]
+            : null,
       ),
       iOS: const DarwinNotificationDetails(
         presentAlert: true,

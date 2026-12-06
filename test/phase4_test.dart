@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,7 @@ import 'package:dakghori/core/database/app_database.dart';
 import 'package:dakghori/core/services/ai_fallback_service.dart';
 import 'package:dakghori/core/services/alarm_service.dart';
 import 'package:dakghori/core/services/audio_service.dart';
+import 'package:dakghori/core/services/stt_service.dart';
 import 'package:dakghori/core/theme/app_strings.dart';
 import 'package:dakghori/features/parser/banglish_parser.dart';
 import 'package:dakghori/features/parser/models/parsed_reminder.dart';
@@ -428,6 +430,24 @@ void main() {
       expect(shareBn, contains('ডাকঘড়ি রিমাইন্ডার'));
       expect(shareBn, contains('Gas bill dite hobe'));
       expect(shareBn, contains('Tomorrow, 8:00 AM'));
+    });
+
+    test('disables concurrent AudioRecorder on Android to prevent error_speech_timeout', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        expect(SttService.supportsConcurrentRecording, isFalse);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+
+      expect(
+        SttService.formatErrorMessage('error_speech_timeout'),
+        contains('No speech heard'),
+      );
+      expect(
+        SttService.formatErrorMessage('error_network'),
+        contains('internet'),
+      );
     });
   });
 }
