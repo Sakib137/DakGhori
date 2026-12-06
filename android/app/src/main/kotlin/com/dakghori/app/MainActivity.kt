@@ -1,4 +1,4 @@
-package com.example.dak_ghori
+package com.dakghori.app
 
 import io.flutter.embedding.android.FlutterActivity
 

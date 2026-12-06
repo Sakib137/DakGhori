@@ -35,6 +35,23 @@ dependencies:
   intl: ^0.20.2
   adhan: ^2.0.0+1
 
+  # Local database (Drift)
+  drift: ^2.26.1
+  drift_flutter: ^0.3.1
+  path_provider: ^2.1.5
+  path: ^1.9.1
+
+  # Audio recording, playback & Bangla TTS
+  record: ^7.2.0
+  just_audio: ^0.10.5
+  flutter_tts: ^4.2.2
+  permission_handler: ^12.0.0+1
+
+  # Reliable exact alarms & timezones
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.0
+  flutter_timezone: ^5.0.1
+
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
@@ -49,17 +66,24 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  drift_dev: ^2.26.1
+  build_runner: ^2.4.15
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
 flutter:
-
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
   uses-material-design: true
+
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        windows: system
+        default: sqlite3
+      name:
+        windows: winsqlite3
 
   # To add assets to your application, add an assets section, like this:
   # assets:
