@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/app_database.dart';
 import '../database/reminders_dao.dart';
+import '../services/ai_fallback_service.dart';
 import '../services/alarm_service.dart';
 import '../services/audio_service.dart';
 import '../services/stt_service.dart';
@@ -43,5 +44,13 @@ final sttServiceProvider = Provider<SttService>((ref) {
   ref.onDispose(() {
     service.dispose();
   });
+  return service;
+});
+
+/// Provides [AiFallbackService] for optional Gemini Flash-Lite parsing when
+/// offline `BanglishParser` detects no time.
+final aiFallbackServiceProvider = Provider<AiFallbackService>((ref) {
+  final service = AiFallbackService();
+  ref.onDispose(service.dispose);
   return service;
 });

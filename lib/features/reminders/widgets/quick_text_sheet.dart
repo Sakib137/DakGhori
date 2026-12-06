@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../parser/models/parsed_reminder.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../providers/reminders_providers.dart';
 import '../utils/reminder_ui_helpers.dart';
 
@@ -40,8 +41,15 @@ class _QuickTextSheetState extends ConsumerState<QuickTextSheet> {
   void _onChanged(String value) {
     final parser = ref.read(banglishParserProvider);
     final now = ref.read(clockNowProvider)();
+    final anchors = ref.read(timeAnchorConfigProvider);
+    final prayerTimes = ref.read(todayPrayerTimesProvider);
     setState(() {
-      _preview = parser.parse(value, now: now);
+      _preview = parser.parse(
+        value,
+        now: now,
+        anchors: anchors,
+        prayerTimes: prayerTimes,
+      );
     });
   }
 
@@ -51,7 +59,14 @@ class _QuickTextSheetState extends ConsumerState<QuickTextSheet> {
 
     final parser = ref.read(banglishParserProvider);
     final now = ref.read(clockNowProvider)();
-    final parsed = parser.parse(trimmed, now: now);
+    final anchors = ref.read(timeAnchorConfigProvider);
+    final prayerTimes = ref.read(todayPrayerTimesProvider);
+    final parsed = parser.parse(
+      trimmed,
+      now: now,
+      anchors: anchors,
+      prayerTimes: prayerTimes,
+    );
     if (parsed.isEmpty) return;
 
     Navigator.of(context).pop(CapturePayload(items: parsed));
@@ -62,6 +77,7 @@ class _QuickTextSheetState extends ConsumerState<QuickTextSheet> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final now = ref.watch(clockNowProvider)();
+    final strings = ref.watch(appStringsProvider);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
@@ -86,7 +102,7 @@ class _QuickTextSheetState extends ConsumerState<QuickTextSheet> {
               Icon(Icons.keyboard_rounded, color: colorScheme.primary),
               const SizedBox(width: 8),
               Text(
-                'Type a Reminder',
+                strings.typeReminder,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

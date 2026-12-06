@@ -8,6 +8,7 @@ import '../../../core/services/alarm_service.dart';
 import '../../../core/services/audio_service.dart';
 import '../../parser/banglish_parser.dart';
 import '../../parser/models/parsed_reminder.dart';
+import '../../widget_launch/widget_sync_service.dart';
 import '../utils/reminder_ui_helpers.dart';
 
 /// Clock source overrideable in tests for deterministic time filtering/parsing.
@@ -38,12 +39,15 @@ final completedRemindersProvider = StreamProvider<List<Reminder>>((ref) {
   return dao.watchCompletedReminders();
 });
 
-/// Coordinates Drift persistence, exact alarm scheduling, and voice-clip cleanup.
+/// Coordinates Drift persistence, exact alarm scheduling, voice-clip cleanup,
+/// and home-screen widget synchronization.
 final reminderActionsProvider = Provider<ReminderActions>((ref) {
   return ReminderActions(
     dao: ref.watch(remindersDaoProvider),
     alarmService: ref.watch(alarmServiceProvider),
     audioService: ref.watch(audioServiceProvider),
+    widgetSyncService: ref.watch(widgetSyncServiceProvider),
+    nowProvider: ref.watch(clockNowProvider),
   );
 });
 
@@ -52,13 +56,18 @@ class ReminderActions {
     required this.dao,
     required this.alarmService,
     required this.audioService,
+    this.widgetSyncService = const WidgetSyncService(),
+    this.nowProvider = DateTime.now,
   });
 
   final RemindersDao dao;
   final AlarmService alarmService;
   final AudioService audioService;
+  final WidgetSyncService widgetSyncService;
+  final DateTime Function() nowProvider;
 
-  /// Persists a single [ParsedReminder] into Drift and schedules its exact alarm.
+  /// Persists a single [ParsedReminder] into Drift, schedules its exact alarm,
+  /// and refreshes the home-screen widget.
   Future<Reminder> saveParsedReminder(
     ParsedReminder parsed, {
     DateTime? overrideScheduledAt,
@@ -72,7 +81,7 @@ class ReminderActions {
     final scheduledAt =
         overrideScheduledAt ??
         parsed.scheduledAt ??
-        DateTime.now().add(const Duration(hours: 1));
+        nowProvider().add(const Duration(hours: 1));
     final recurrenceRule =
         overrideRecurrenceRule ??
         RecurrenceRuleStorage.fromRule(parsed.recurrence);
@@ -95,6 +104,7 @@ class ReminderActions {
 
     final saved = (await dao.getReminderById(id))!;
     await alarmService.scheduleReminder(saved);
+    await widgetSyncService.syncNextReminder(dao, now: nowProvider());
     return saved;
   }
 
@@ -113,7 +123,8 @@ class ReminderActions {
     return saved;
   }
 
-  /// Updates an existing [reminder] and reschedules (or cancels) its alarm.
+  /// Updates an existing [reminder], reschedules (or cancels) its alarm, and
+  /// refreshes the home-screen widget.
   Future<void> updateReminder(Reminder reminder) async {
     await dao.updateReminder(reminder);
     if (reminder.isCompleted) {
@@ -121,10 +132,11 @@ class ReminderActions {
     } else {
       await alarmService.scheduleReminder(reminder);
     }
+    await widgetSyncService.syncNextReminder(dao, now: nowProvider());
   }
 
-  /// Marks [reminder] as completed, cancels its pending alarm, and if recurring,
-  /// inserts & schedules the next occurrence automatically.
+  /// Marks [reminder] as completed, cancels its pending alarm and Nag Mode
+  /// retries, schedules the next occurrence if recurring, and updates the widget.
   Future<void> completeReminder(Reminder reminder) async {
     await alarmService.cancelReminder(reminder.id);
     await dao.markCompleted(reminder.id);
@@ -147,9 +159,11 @@ class ReminderActions {
         await alarmService.scheduleReminder(nextReminder);
       }
     }
+    await widgetSyncService.syncNextReminder(dao, now: nowProvider());
   }
 
-  /// Snoozes [reminder] to [newTime] and reschedules its exact alarm.
+  /// Snoozes [reminder] to [newTime], reschedules its exact alarm, and updates
+  /// the home-screen widget.
   Future<void> snoozeReminder(Reminder reminder, DateTime newTime) async {
     await alarmService.cancelReminder(reminder.id);
     await dao.snoozeReminder(reminder.id, newTime);
@@ -157,9 +171,11 @@ class ReminderActions {
     if (updated != null) {
       await alarmService.scheduleReminder(updated);
     }
+    await widgetSyncService.syncNextReminder(dao, now: nowProvider());
   }
 
-  /// Deletes [reminder], cancels its alarm, and removes any saved `.m4a` clip.
+  /// Deletes [reminder], cancels its alarm & Nag Mode retries, deletes any saved
+  /// `.m4a` clip, and updates the home-screen widget.
   Future<void> deleteReminder(Reminder reminder) async {
     await alarmService.cancelReminder(reminder.id);
     final path = reminder.audioFilePath;
@@ -167,5 +183,6 @@ class ReminderActions {
       await audioService.deleteClip(path);
     }
     await dao.deleteReminder(reminder.id);
+    await widgetSyncService.syncNextReminder(dao, now: nowProvider());
   }
 }

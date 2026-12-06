@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:dakghori/core/database/app_database.dart';
 import 'package:dakghori/core/providers/core_providers.dart';
+import 'package:dakghori/features/settings/providers/settings_provider.dart';
 import 'package:dakghori/main.dart';
 
 void main() {
@@ -14,7 +15,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          settingsStorageProvider.overrideWithValue(InMemorySettingsStorage()),
+        ],
         child: const DakGhoriApp(initializeAlarmsOnStart: false),
       ),
     );

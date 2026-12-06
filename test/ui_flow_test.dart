@@ -14,6 +14,7 @@ import 'package:dakghori/features/parser/models/parsed_reminder.dart';
 import 'package:dakghori/features/reminders/providers/reminders_providers.dart';
 import 'package:dakghori/features/reminders/screens/alarm_ring_screen.dart';
 import 'package:dakghori/features/reminders/screens/home_screen.dart';
+import 'package:dakghori/features/settings/providers/settings_provider.dart';
 
 class _FakeAlarmService extends AlarmService {
   _FakeAlarmService({required super.remindersDao});
@@ -27,7 +28,7 @@ class _FakeAlarmService extends AlarmService {
   }) async {}
 
   @override
-  Future<void> scheduleReminder(Reminder reminder) async {
+  Future<void> scheduleReminder(Reminder reminder, {DateTime? now}) async {
     scheduledReminders.add(reminder);
   }
 
@@ -105,6 +106,7 @@ void main() {
         alarmServiceProvider.overrideWithValue(fakeAlarms),
         audioServiceProvider.overrideWithValue(fakeAudio),
         clockNowProvider.overrideWithValue(() => fixedNow),
+        settingsStorageProvider.overrideWithValue(InMemorySettingsStorage()),
       ],
       child: MaterialApp(
         theme: AppTheme.light,

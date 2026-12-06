@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../parser/models/parsed_reminder.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../providers/reminders_providers.dart';
 import '../utils/reminder_ui_helpers.dart';
 
@@ -182,6 +183,7 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final strings = ref.watch(appStringsProvider);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
@@ -204,10 +206,10 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
             ),
             Text(
               widget.needsTimeAttention
-                  ? 'Pick a Time for Your Reminder'
+                  ? strings.pickTimeTitle
                   : (widget.existingReminder != null
-                        ? 'Edit Reminder'
-                        : 'Review Reminder'),
+                        ? strings.editReminderTitle
+                        : strings.reviewReminderTitle),
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -215,7 +217,7 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
             if (widget.needsTimeAttention) ...[
               const SizedBox(height: 4),
               Text(
-                'No specific time was detected. Tap the date or time below to set it.',
+                strings.pickTimeHint,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -225,8 +227,8 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
             TextField(
               controller: _titleController,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Reminder Title',
+              decoration: InputDecoration(
+                labelText: strings.reminderTitleLabel,
                 hintText: 'What should DakGhori remind you?',
               ),
             ),
@@ -252,7 +254,7 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Category',
+              strings.categoryLabel,
               style: theme.textTheme.labelLarge?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -272,7 +274,7 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
                         ? colorScheme.onPrimaryContainer
                         : ReminderUiHelpers.categoryColor(category),
                   ),
-                  label: Text(ReminderUiHelpers.categoryLabel(category)),
+                  label: Text(strings.categoryName(category)),
                   onSelected: (_) => setState(() => _category = category),
                 );
               }).toList(),
@@ -280,9 +282,9 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _recurrenceRule,
-              decoration: const InputDecoration(
-                labelText: 'Repeat',
-                prefixIcon: Icon(Icons.repeat_rounded),
+              decoration: InputDecoration(
+                labelText: strings.repeatLabel,
+                prefixIcon: const Icon(Icons.repeat_rounded),
               ),
               items: const [
                 DropdownMenuItem(
@@ -320,8 +322,8 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Nag Mode'),
-              subtitle: const Text('Re-ring every 5 minutes until marked Done'),
+              title: Text(strings.nagModeTitle),
+              subtitle: Text(strings.nagModeSubtitle),
               secondary: const Icon(Icons.notifications_active_outlined),
               value: _nagMode,
               onChanged: (value) => setState(() => _nagMode = value),
@@ -341,7 +343,7 @@ class _EditReminderSheetState extends ConsumerState<EditReminderSheet> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Save Reminder'),
+                  : Text(strings.saveReminder),
             ),
           ],
         ),

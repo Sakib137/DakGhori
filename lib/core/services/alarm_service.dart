@@ -40,7 +40,8 @@ Future<void> onBackgroundNotificationAction(
   }
 }
 
-/// Manages reliable offline exact alarms and notification channels for DakGhori.
+/// Manages reliable offline exact alarms, Nag Mode follow-up retries, and
+/// notification channels for DakGhori.
 class AlarmService {
   AlarmService({
     required this.remindersDao,
@@ -54,6 +55,17 @@ class AlarmService {
   static const String actionDone = 'dakghori_action_done';
   static const String actionSnooze15m = 'dakghori_action_snooze_15m';
   static const String defaultTimezone = 'Asia/Dhaka';
+
+  /// Nag Mode re-rings every 5 minutes up to 6 retries until marked Done or
+  /// snoozed.
+  static const int maxNagRetries = 6;
+  static const Duration nagRetryInterval = Duration(minutes: 5);
+  static const int _nagIdBaseOffset = 100000;
+  static const int _nagIdStride = 10;
+
+  /// Deterministic notification ID for a Nag Mode follow-up retry (`1..6`).
+  static int nagNotificationId(int reminderId, int retryIndex) =>
+      _nagIdBaseOffset + (reminderId * _nagIdStride) + retryIndex;
 
   final RemindersDao remindersDao;
   final FlutterLocalNotificationsPlugin _plugin;
@@ -148,15 +160,23 @@ class AlarmService {
   /// [AndroidScheduleMode.exactAllowWhileIdle] when exact alarm access is
   /// granted, gracefully falling back to
   /// [AndroidScheduleMode.inexactAllowWhileIdle] if denied on Android 14+.
-  Future<void> scheduleReminder(Reminder reminder) async {
+  ///
+  /// When `reminder.nagMode == true`, also schedules up to [maxNagRetries]
+  /// follow-up exact alarms every 5 minutes until cancelled on Done/Snooze.
+  Future<void> scheduleReminder(Reminder reminder, {DateTime? now}) async {
     if (!_initialized) {
       await initialize();
     }
 
     if (reminder.isCompleted) return;
 
+    // Clear any stale Nag Mode retries before scheduling fresh ones.
+    await cancelNagRetries(reminder.id);
+
     final scheduledTz = tz.TZDateTime.from(reminder.scheduledAt, tz.local);
-    final nowTz = tz.TZDateTime.now(tz.local);
+    final nowTz = now != null
+        ? tz.TZDateTime.from(now, tz.local)
+        : tz.TZDateTime.now(tz.local);
     final matchComponents = _mapRecurrence(reminder.recurrenceRule);
 
     if (matchComponents == null && !scheduledTz.isAfter(nowTz)) {
@@ -168,7 +188,110 @@ class AlarmService {
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
-    final details = NotificationDetails(
+    final details = _buildNotificationDetails();
+
+    await scheduleNotificationPlatform(
+      id: reminder.id,
+      title: 'DakGhori',
+      body: reminder.title,
+      scheduledDate: scheduledTz,
+      notificationDetails: details,
+      androidScheduleMode: scheduleMode,
+      payload: reminder.id.toString(),
+      matchDateTimeComponents: matchComponents,
+    );
+
+    if (reminder.nagMode) {
+      for (var i = 1; i <= maxNagRetries; i++) {
+        final retryTime = reminder.scheduledAt.add(nagRetryInterval * i);
+        final retryTz = tz.TZDateTime.from(retryTime, tz.local);
+        if (!retryTz.isAfter(nowTz)) continue;
+
+        await scheduleNotificationPlatform(
+          id: nagNotificationId(reminder.id, i),
+          title: 'DakGhori • Reminder',
+          body: reminder.title,
+          scheduledDate: retryTz,
+          notificationDetails: details,
+          androidScheduleMode: scheduleMode,
+          payload: reminder.id.toString(),
+          matchDateTimeComponents: null,
+        );
+      }
+    }
+  }
+
+  /// Low-level platform scheduling hook (overridable in unit tests).
+  @protected
+  Future<void> scheduleNotificationPlatform({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required NotificationDetails notificationDetails,
+    required AndroidScheduleMode androidScheduleMode,
+    required String payload,
+    required DateTimeComponents? matchDateTimeComponents,
+  }) {
+    return _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduledDate,
+      notificationDetails: notificationDetails,
+      androidScheduleMode: androidScheduleMode,
+      payload: payload,
+      matchDateTimeComponents: matchDateTimeComponents,
+    );
+  }
+
+  /// Low-level platform cancel hook (overridable in unit tests).
+  @protected
+  Future<void> cancelNotificationPlatform(int id) {
+    return _plugin.cancel(id: id);
+  }
+
+  /// Returns the reminder ID if the app was cold-launched by tapping or
+  /// triggering a DakGhori alarm notification, or `null` otherwise.
+  Future<int?> getLaunchReminderId() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) {
+      return null;
+    }
+    return int.tryParse(details.notificationResponse?.payload ?? '');
+  }
+
+  /// Cancels the primary alarm notification AND all pending Nag Mode retries
+  /// for the reminder with [id].
+  Future<void> cancelReminder(int id) async {
+    await cancelNotificationPlatform(id);
+    await cancelNagRetries(id);
+  }
+
+  /// Cancels all 6 pending Nag Mode follow-up alarms for [reminderId].
+  Future<void> cancelNagRetries(int reminderId) async {
+    for (var i = 1; i <= maxNagRetries; i++) {
+      await cancelNotificationPlatform(nagNotificationId(reminderId, i));
+    }
+  }
+
+  /// Reloads all pending uncompleted reminders from Drift and reschedules them.
+  /// Intended for app launch and post-reboot recovery.
+  Future<void> rescheduleAllPending() async {
+    if (!_initialized) {
+      await initialize();
+    }
+
+    final pending = await remindersDao.getPendingReminders(
+      after: DateTime.now(),
+    );
+    for (final reminder in pending) {
+      await scheduleReminder(reminder);
+    }
+  }
+
+  NotificationDetails _buildNotificationDetails() {
+    return NotificationDetails(
       android: AndroidNotificationDetails(
         alarmChannelId,
         alarmChannelName,
@@ -201,47 +324,6 @@ class AlarmService {
         interruptionLevel: InterruptionLevel.timeSensitive,
       ),
     );
-
-    await _plugin.zonedSchedule(
-      id: reminder.id,
-      title: 'DakGhori',
-      body: reminder.title,
-      scheduledDate: scheduledTz,
-      notificationDetails: details,
-      androidScheduleMode: scheduleMode,
-      payload: reminder.id.toString(),
-      matchDateTimeComponents: matchComponents,
-    );
-  }
-
-  /// Returns the reminder ID if the app was cold-launched by tapping or
-  /// triggering a DakGhori alarm notification, or `null` otherwise.
-  Future<int?> getLaunchReminderId() async {
-    final details = await _plugin.getNotificationAppLaunchDetails();
-    if (details == null || !details.didNotificationLaunchApp) {
-      return null;
-    }
-    return int.tryParse(details.notificationResponse?.payload ?? '');
-  }
-
-  /// Cancels any pending or active notification for the reminder with [id].
-  Future<void> cancelReminder(int id) async {
-    await _plugin.cancel(id: id);
-  }
-
-  /// Reloads all pending uncompleted reminders from Drift and reschedules them.
-  /// Intended for app launch and post-reboot recovery.
-  Future<void> rescheduleAllPending() async {
-    if (!_initialized) {
-      await initialize();
-    }
-
-    final pending = await remindersDao.getPendingReminders(
-      after: DateTime.now(),
-    );
-    for (final reminder in pending) {
-      await scheduleReminder(reminder);
-    }
   }
 
   Future<void> _configureLocalTimezone() async {

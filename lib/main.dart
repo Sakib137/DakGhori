@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/navigation/app_navigator.dart';
@@ -11,6 +13,8 @@ import 'core/theme/app_theme.dart';
 import 'features/reminders/providers/reminders_providers.dart';
 import 'features/reminders/screens/alarm_ring_screen.dart';
 import 'features/reminders/screens/home_screen.dart';
+import 'features/settings/providers/settings_provider.dart';
+import 'features/widget_launch/widget_sync_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,14 +32,27 @@ class DakGhoriApp extends ConsumerStatefulWidget {
 }
 
 class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
+  StreamSubscription<Uri?>? _widgetClickSub;
+
   @override
   void initState() {
     super.initState();
     if (widget.initializeAlarmsOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_bootstrapAlarms());
+        unawaited(_bootstrapServices());
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _widgetClickSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _bootstrapServices() async {
+    await _bootstrapAlarms();
+    await _bootstrapHomeWidget();
   }
 
   Future<void> _bootstrapAlarms() async {
@@ -48,6 +65,28 @@ class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
     final launchReminderId = await alarmService.getLaunchReminderId();
     if (launchReminderId != null) {
       await _openAlarmRingForId(launchReminderId);
+    }
+  }
+
+  Future<void> _bootstrapHomeWidget() async {
+    try {
+      final dao = ref.read(remindersDaoProvider);
+      await ref.read(widgetSyncServiceProvider).syncNextReminder(dao);
+
+      final initialUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+      if (WidgetSyncService.isVoiceCaptureUri(initialUri) && mounted) {
+        ref.read(widgetVoiceLaunchCounterProvider.notifier).state++;
+      }
+
+      _widgetClickSub = HomeWidget.widgetClicked.listen((uri) {
+        if (WidgetSyncService.isVoiceCaptureUri(uri) && mounted) {
+          ref.read(widgetVoiceLaunchCounterProvider.notifier).state++;
+        }
+      });
+    } on MissingPluginException {
+      // Safe no-op in non-mobile/test environments.
+    } catch (_) {
+      // Never block app startup if widget channel fails.
     }
   }
 
@@ -96,12 +135,15 @@ class _DakGhoriAppState extends ConsumerState<DakGhoriApp> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = ref.watch(settingsProvider);
+
     return MaterialApp(
       title: 'DakGhori',
       navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
+      themeMode: settings.themeMode,
       home: const HomeScreen(),
     );
   }

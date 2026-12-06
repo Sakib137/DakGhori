@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/services/stt_service.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../providers/reminders_providers.dart';
 import 'quick_text_sheet.dart';
 
@@ -124,7 +125,14 @@ class _VoiceCaptureSheetState extends ConsumerState<VoiceCaptureSheet>
     _completed = true;
     final parser = ref.read(banglishParserProvider);
     final now = ref.read(clockNowProvider)();
-    final parsed = parser.parse(text, now: now);
+    final anchors = ref.read(timeAnchorConfigProvider);
+    final prayerTimes = ref.read(todayPrayerTimesProvider);
+    final parsed = parser.parse(
+      text,
+      now: now,
+      anchors: anchors,
+      prayerTimes: prayerTimes,
+    );
 
     Navigator.of(context).pop(
       CapturePayload(
@@ -139,6 +147,7 @@ class _VoiceCaptureSheetState extends ConsumerState<VoiceCaptureSheet>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final stt = ref.watch(sttServiceProvider);
+    final strings = ref.watch(appStringsProvider);
 
     return SafeArea(
       top: false,
@@ -160,7 +169,7 @@ class _VoiceCaptureSheetState extends ConsumerState<VoiceCaptureSheet>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _isListening ? 'Listening…' : 'Voice Reminder',
+                  _isListening ? strings.listening : strings.voiceReminder,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -267,7 +276,7 @@ class _VoiceCaptureSheetState extends ConsumerState<VoiceCaptureSheet>
                     Navigator.of(context).pop(const SwitchToKeyboardSignal());
                   },
                   icon: const Icon(Icons.keyboard_rounded, size: 18),
-                  label: const Text('Type Instead'),
+                  label: Text(strings.typeInstead),
                 ),
                 const SizedBox(width: 12),
                 FilledButton.icon(
@@ -276,7 +285,7 @@ class _VoiceCaptureSheetState extends ConsumerState<VoiceCaptureSheet>
                     _isListening ? Icons.stop_rounded : Icons.mic_rounded,
                     size: 18,
                   ),
-                  label: Text(_isListening ? 'Stop' : 'Try Again'),
+                  label: Text(_isListening ? strings.stop : strings.tryAgain),
                 ),
               ],
             ),

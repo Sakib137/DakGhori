@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../parser/models/parsed_reminder.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../providers/reminders_providers.dart';
 import '../utils/reminder_ui_helpers.dart';
 
@@ -116,6 +117,7 @@ class _ConfirmationToastState extends ConsumerState<ConfirmationToast>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final now = ref.watch(clockNowProvider)();
+    final strings = ref.watch(appStringsProvider);
     final isBatch = widget.items.length > 1;
 
     return SafeArea(
@@ -137,8 +139,8 @@ class _ConfirmationToastState extends ConsumerState<ConfirmationToast>
                 Expanded(
                   child: Text(
                     isBatch
-                        ? 'Saving ${widget.items.length} reminders…'
-                        : 'Reminder scheduled',
+                        ? strings.savingCountReminders(widget.items.length)
+                        : strings.reminderScheduled,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w700,
@@ -176,7 +178,7 @@ class _ConfirmationToastState extends ConsumerState<ConfirmationToast>
               final timeText = item.scheduledAt != null
                   ? ReminderUiHelpers.formatSchedule(item.scheduledAt!, now: now)
                   : 'Time needed';
-              final recurrenceText = ReminderUiHelpers.recurrenceLabel(
+              final recurrenceText = strings.recurrenceName(
                 RecurrenceRuleStorage.fromRule(item.recurrence),
                 item.recurrence?.interval ?? 1,
               );
@@ -247,20 +249,20 @@ class _ConfirmationToastState extends ConsumerState<ConfirmationToast>
               children: [
                 TextButton(
                   onPressed: _onUndoTap,
-                  child: const Text('Undo'),
+                  child: Text(strings.undo),
                 ),
                 if (!isBatch) ...[
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: _onEditTap,
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit'),
+                    label: Text(strings.edit),
                   ),
                 ],
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: _autoSave,
-                  child: const Text('Save Now'),
+                  child: Text(strings.saveNow),
                 ),
               ],
             ),

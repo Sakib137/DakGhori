@@ -1,18 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/app_strings.dart';
 import '../../parser/models/parsed_reminder.dart';
 
 /// Shared UI helpers for categories, time formatting, recurrence labels,
-/// smart snooze targets, and Play-Store-safe dialer launching.
+/// smart snooze targets, 1-tap Share, and Play-Store-safe dialer launching.
 abstract final class ReminderUiHelpers {
-  static const MethodChannel _dialerChannel = MethodChannel(
-    'com.dakghori.app/dialer',
-  );
-
   static IconData categoryIcon(ReminderCategory category) {
     return switch (category) {
       ReminderCategory.bills => Icons.receipt_long_rounded,
@@ -76,6 +75,40 @@ abstract final class ReminderUiHelpers {
     return '$dateStr • $timeStr';
   }
 
+  /// Formats a clean bilingual share card for WhatsApp / system share sheet.
+  static String formatShareText(
+    Reminder reminder, {
+    AppStrings strings = const AppStrings(AppLanguage.en),
+    DateTime? now,
+  }) {
+    final when = formatSchedule(reminder.scheduledAt, now: now);
+    if (strings.isBangla) {
+      return 'ডাকঘড়ি রিমাইন্ডার: ${reminder.title} — $when';
+    }
+    return 'ডাকঘড়ি রিমাইন্ডার (DakGhori): ${reminder.title} — $when';
+  }
+
+  /// Shares a reminder card via the system share sheet (`share_plus`).
+  static Future<void> shareReminder(
+    Reminder reminder, {
+    AppStrings strings = const AppStrings(AppLanguage.en),
+    DateTime? now,
+  }) async {
+    final text = formatShareText(reminder, strings: strings, now: now);
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: text,
+          subject: 'DakGhori Reminder',
+        ),
+      );
+    } on MissingPluginException {
+      // Safe no-op in tests without platform channels.
+    } on PlatformException {
+      // Ignore share cancellation/platform errors.
+    }
+  }
+
   /// Computes the target time for the four 1-tap Smart Snooze chips.
   static DateTime computeSmartSnooze(SmartSnoozeOption option, DateTime now) {
     return switch (option) {
@@ -136,15 +169,12 @@ abstract final class ReminderUiHelpers {
     );
   }
 
-  /// Opens the device dialer using `ACTION_DIAL` (no `CALL_PHONE` permission
-  /// required — Play Store compliant).
+  /// Opens the device dialer using `tel:` via `url_launcher` (`ACTION_DIAL`,
+  /// requiring zero `CALL_PHONE` permission — Play Store compliant).
   static Future<bool> openDialer({String phoneNumber = ''}) async {
+    final uri = Uri(scheme: 'tel', path: phoneNumber);
     try {
-      final result = await _dialerChannel.invokeMethod<bool>(
-        'openDialer',
-        {'number': phoneNumber},
-      );
-      return result ?? false;
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
     } on MissingPluginException {
       return false;
     } on PlatformException {

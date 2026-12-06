@@ -9,6 +9,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/services/audio_service.dart';
 import '../../parser/models/parsed_reminder.dart';
+import '../../settings/providers/settings_provider.dart';
 import '../providers/reminders_providers.dart';
 import '../utils/reminder_ui_helpers.dart';
 
@@ -124,6 +125,7 @@ class _AlarmRingScreenState extends ConsumerState<AlarmRingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = ref.watch(clockNowProvider)();
+    final strings = ref.watch(appStringsProvider);
     final timeStr = DateFormat('h:mm').format(now);
     final periodStr = DateFormat('a').format(now);
 
@@ -167,9 +169,7 @@ class _AlarmRingScreenState extends ConsumerState<AlarmRingScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            ReminderUiHelpers.categoryLabel(
-                              widget.reminder.category,
-                            ),
+                            strings.categoryName(widget.reminder.category),
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w600,
@@ -229,12 +229,12 @@ class _AlarmRingScreenState extends ConsumerState<AlarmRingScreen> {
                       ),
                     ),
                     icon: const Icon(Icons.call_rounded),
-                    label: const Text('Call Now'),
+                    label: Text(strings.callNow),
                   ),
                 ],
                 const Spacer(),
                 Text(
-                  'Smart Snooze',
+                  strings.smartSnooze,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: Colors.white70,
                     fontWeight: FontWeight.w600,
@@ -248,28 +248,28 @@ class _AlarmRingScreenState extends ConsumerState<AlarmRingScreen> {
                   children: [
                     _SnoozeChip(
                       key: const Key('snooze_15m_chip'),
-                      label: '+15 min',
+                      label: strings.snooze15m,
                       onPressed: _acting
                           ? null
                           : () => _snooze(SmartSnoozeOption.plus15Min),
                     ),
                     _SnoozeChip(
                       key: const Key('snooze_1h_chip'),
-                      label: '+1 hr',
+                      label: strings.snooze1h,
                       onPressed: _acting
                           ? null
                           : () => _snooze(SmartSnoozeOption.plus1Hr),
                     ),
                     _SnoozeChip(
                       key: const Key('snooze_tonight_chip'),
-                      label: 'Tonight',
+                      label: strings.snoozeTonight,
                       onPressed: _acting
                           ? null
                           : () => _snooze(SmartSnoozeOption.tonight),
                     ),
                     _SnoozeChip(
                       key: const Key('snooze_tomorrow_chip'),
-                      label: 'Tomorrow Morning',
+                      label: strings.snoozeTomorrowMorning,
                       onPressed: _acting
                           ? null
                           : () => _snooze(SmartSnoozeOption.tomorrowMorning),
@@ -291,9 +291,9 @@ class _AlarmRingScreenState extends ConsumerState<AlarmRingScreen> {
                       ),
                     ),
                     icon: const Icon(Icons.check_rounded, size: 24),
-                    label: const Text(
-                      'Done',
-                      style: TextStyle(
+                    label: Text(
+                      strings.done,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
